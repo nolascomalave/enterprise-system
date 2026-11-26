@@ -85,6 +85,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, auth.Err2FARequired):
 		return http.StatusUnauthorized, "unauthorized"
 	case errors.Is(err, domain.ErrPartyNotFound),
+		errors.Is(err, domain.ErrEmployeeNotFound),
 		errors.Is(err, domain.ErrContactMechanismNotFound),
 		errors.Is(err, domain.ErrPartyContactNotFound),
 		errors.Is(err, domain.ErrRoleTypeNotFound),
@@ -119,6 +120,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, domain.ErrTenantAdminEmailTaken),
 		errors.Is(err, domain.ErrPartyMergeTargetNotActive),
 		errors.Is(err, domain.ErrPartyNotMergeable),
+		errors.Is(err, domain.ErrPartyMerged),
 		errors.Is(err, auth.ErrConcurrentModification),
 		errors.Is(err, domain.ErrIdentityDocumentExists),
 		errors.Is(err, domain.ErrCorporateGroupTenantMismatch),
@@ -136,6 +138,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, auth.ErrSamePassword),
 		errors.Is(err, auth.ErrInvalidResetToken),
 		errors.Is(err, domain.ErrInvalidParty),
+		errors.Is(err, domain.ErrPartyTypeImmutable),
 		errors.Is(err, domain.ErrInvalidPersonProfile),
 		errors.Is(err, domain.ErrInvalidOrganizationProfile),
 		errors.Is(err, domain.ErrInvalidContactMechanism),

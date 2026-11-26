@@ -28,6 +28,7 @@ type OrgStructureUseCase interface {
 	AssignDepartmentToGroup(ctx context.Context, in usecase.AssignDepartmentToGroupInput) error
 
 	CreateEmployee(ctx context.Context, in usecase.CreateEmployeeInput) (*domain.Employee, error)
+	GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error)
 	ListEmployees(ctx context.Context) ([]*domain.Employee, error)
 }
 
@@ -412,6 +413,37 @@ func (h *OrgHandler) CreateEmployee(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"data": dto.NewEmployeeResponse(employee)})
+}
+
+// GetEmployeeByID godoc
+// @Summary      Get an employee by ID
+// @Description  Returns an active employee from the authenticated tenant.
+// @Tags         Employees
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Employee party UUID"
+// @Success      200 {object} dto.EmployeeEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /employees/{id} [get]
+func (h *OrgHandler) GetEmployeeByID(c *gin.Context) {
+	employeeID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_employee_id", "invalid employee id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	employee, err := h.uc.GetEmployeeByID(c.Request.Context(), sc.TenantID, employeeID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.EmployeeEnvelope{Data: dto.NewEmployeeResponse(employee)})
 }
 
 // ListEmployees godoc

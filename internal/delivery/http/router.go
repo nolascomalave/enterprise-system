@@ -32,6 +32,8 @@ type Dependencies struct {
 	PreferencesUseCase        PreferencesUseCase
 	DashboardUseCase          DashboardUseCase
 	ClientApplicationsUseCase ClientApplicationsUseCase
+	NotificationUseCase       NotificationUseCase
+	NotificationStream        NotificationStream
 	PlatformAdminKey          string
 	TokenManager              *auth.Manager
 	SessionBlocklist          auth.SessionBlocklist
@@ -143,6 +145,19 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		}
 	}
 
+	// Notifications are user-scoped and authenticated, but not RBAC-gated:
+	// the JWT already identifies the tenant, user and stream ownership.
+	if deps.NotificationUseCase != nil {
+		notificationHandler := NewNotificationHandler(deps.NotificationUseCase, deps.NotificationStream)
+		notificationRoutes := api.Group("")
+		notificationRoutes.Use(TenantMiddleware(deps.TokenManager, deps.SessionBlocklist))
+		{
+			notificationRoutes.GET("/notifications/stream", notificationHandler.Stream)
+			notificationRoutes.GET("/notifications", notificationHandler.List)
+			notificationRoutes.PUT("/notifications/:id/read", notificationHandler.MarkRead)
+		}
+	}
+
 	partyHandler := NewPartyHandler(deps.PartyUseCase)
 	protected := api.Group("")
 	protected.Use(TenantMiddleware(deps.TokenManager, deps.SessionBlocklist))
@@ -153,6 +168,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		protected.POST("/parties", partyHandler.Create)
 		protected.GET("/parties", partyHandler.List)
 		protected.GET("/parties/:id", partyHandler.GetByID)
+		protected.PUT("/parties/:id", partyHandler.Update)
 		protected.POST("/parties/merge", mergeHandler.Merge)
 		protected.POST("/jobs", orgHandler.CreateJob)
 		protected.GET("/jobs", orgHandler.ListJobs)
@@ -166,6 +182,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		protected.POST("/corporate-groups", orgHandler.CreateCorporateGroup)
 		protected.POST("/employees", orgHandler.CreateEmployee)
 		protected.GET("/employees", orgHandler.ListEmployees)
+		protected.GET("/employees/:id", orgHandler.GetEmployeeByID)
 		protected.POST("/documents", documentHandler.Create)
 		protected.POST("/parties/:id/names", partyNameHandler.Create)
 		protected.PUT("/parties/:id/names/:name_id/validity", partyNameHandler.UpdateValidity)

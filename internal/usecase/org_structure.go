@@ -379,6 +379,22 @@ func (s *OrgStructure) GetEmployee(ctx context.Context, partyID uuid.UUID) (*dom
 	})
 }
 
+func (s *OrgStructure) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	if tenantID == uuid.Nil || employeeID == uuid.Nil {
+		return nil, validationError("invalid_employee", "tenant_id and employee_id are required", domain.ErrInvalidEmployee)
+	}
+	employee, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.Employee, error) {
+		return s.repo.GetEmployeeByID(ctx, tenantID, employeeID)
+	})
+	if errors.Is(err, domain.ErrEmployeeNotFound) {
+		return nil, notFoundError("employee_not_found", "employee not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get employee: %w", err)
+	}
+	return employee, nil
+}
+
 func (s *OrgStructure) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {
 	return readWithinTransaction(ctx, s.tx, func(ctx context.Context) ([]*domain.Employee, error) {
 		return s.repo.ListEmployees(ctx)

@@ -25,9 +25,10 @@ type TenantRelationshipUseCase interface {
 }
 
 type TenantRelationshipService struct {
-	repo domain.TenantRelationshipRepository
-	tx   TransactionManager
-	now  func() time.Time
+	repo     domain.TenantRelationshipRepository
+	tx       TransactionManager
+	notifier NotificationSender
+	now      func() time.Time
 }
 
 func NewTenantRelationshipService(
@@ -39,6 +40,11 @@ func NewTenantRelationshipService(
 		now = time.Now
 	}
 	return &TenantRelationshipService{repo: repo, tx: tx, now: now}
+}
+
+// SetNotifier wires in-app notifications for relationship events.
+func (s *TenantRelationshipService) SetNotifier(notifier NotificationSender) {
+	s.notifier = notifier
 }
 
 type StartPendingRelationshipInput struct {
@@ -82,6 +88,15 @@ func (s *TenantRelationshipService) StartPendingRelationship(
 				return validationError("forbidden", "relationship request rejected", domain.ErrUnauthorizedRelationshipAction)
 			}
 			return fmt.Errorf("create tenant relationship: %w", err)
+		}
+		if s.notifier != nil {
+			if _, err := s.notifier.SendNotification(
+				ctx, relationship.TenantIDHolding, uuid.Nil,
+				"RELATIONSHIP_REQUESTED", "New subsidiary relationship request",
+				domain.NotificationResource{Type: "tenant_relationship", ID: relationship.ID},
+			); err != nil {
+				return fmt.Errorf("notify holding tenant: %w", err)
+			}
 		}
 		return nil
 	})
@@ -158,6 +173,15 @@ func (s *TenantRelationshipService) EmitInviteToken(
 		}
 		if err := s.repo.CreateInvite(ctx, invite); err != nil {
 			return fmt.Errorf("create tenant relationship invite: %w", err)
+		}
+		if s.notifier != nil {
+			if _, err := s.notifier.SendNotification(
+				ctx, relationship.TenantIDSubsidiary, uuid.Nil,
+				"RELATIONSHIP_INVITE", "You have a pending relationship invitation",
+				domain.NotificationResource{Type: "tenant_relationship_invite", ID: invite.ID},
+			); err != nil {
+				return fmt.Errorf("notify subsidiary tenant: %w", err)
+			}
 		}
 		result = &EmitInviteTokenResult{InviteCode: inviteCode, Invite: invite}
 		return nil

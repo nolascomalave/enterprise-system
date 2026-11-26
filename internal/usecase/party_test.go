@@ -13,10 +13,12 @@ import (
 )
 
 type fakePartyRepo struct {
-	detail  *domain.PartyDetail
-	parties []*domain.Party
-	create  *domain.PartyDetail
-	err     error
+	detail    *domain.PartyDetail
+	forUpdate *domain.PartyDetail
+	parties   []*domain.Party
+	create    *domain.PartyDetail
+	updated   *domain.PartyDetail
+	err       error
 }
 
 func (r *fakePartyRepo) CreateParty(ctx context.Context, party *domain.Party, person *domain.PersonProfile, org *domain.OrganizationProfile) error {
@@ -35,6 +37,24 @@ func (r *fakePartyRepo) GetPartyDetail(ctx context.Context, tenantID, partyID uu
 		return nil, domain.ErrPartyNotFound
 	}
 	return r.detail, nil
+}
+
+func (r *fakePartyRepo) GetPartyForUpdate(ctx context.Context, tenantID, partyID uuid.UUID) (*domain.PartyDetail, error) {
+	if r.err != nil {
+		return nil, r.err
+	}
+	if r.forUpdate == nil {
+		return nil, domain.ErrPartyNotFound
+	}
+	return r.forUpdate, nil
+}
+
+func (r *fakePartyRepo) UpdateParty(ctx context.Context, party *domain.Party, person *domain.PersonProfile, org *domain.OrganizationProfile) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.updated = &domain.PartyDetail{Party: party, PersonProfile: person, OrganizationProfile: org}
+	return nil
 }
 
 func (r *fakePartyRepo) ListParties(ctx context.Context, tenantID uuid.UUID) ([]*domain.Party, error) {
@@ -139,4 +159,144 @@ func TestPartyServicePropagatesRepositoryError(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "create party")
+}
+
+func TestPartyServiceUpdateIndividual(t *testing.T) {
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeIndividual,
+		DisplayName: "Jane Doe", RecordStatus: domain.PartyRecordStatusActive,
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	person := &domain.PersonProfile{
+		ID: uuid.New(), TenantID: party.TenantID, PartyID: party.ID,
+		FirstName: "Jane", LastName: "Doe",
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party, PersonProfile: person}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	detail, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Jane Smith",
+		Person: &UpdatePersonProfileInput{FirstName: "Janet", LastName: "Smith"},
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, detail)
+	assert.Equal(t, "Jane Smith", detail.Party.DisplayName)
+	assert.Equal(t, "Janet", detail.PersonProfile.FirstName)
+	assert.Equal(t, "Smith", detail.PersonProfile.LastName)
+	assert.Equal(t, partyTestNow(), detail.Party.UpdatedAt)
+	require.NotNil(t, repo.updated)
+	assert.Equal(t, "Jane Smith", repo.updated.Party.DisplayName)
+}
+
+func TestPartyServiceUpdateOrganization(t *testing.T) {
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeOrganization,
+		DisplayName: "Acme", RecordStatus: domain.PartyRecordStatusActive,
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	org := &domain.OrganizationProfile{
+		ID: uuid.New(), TenantID: party.TenantID, PartyID: party.ID,
+		LegalName: "Acme LLC", TaxID: "J-1",
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party, OrganizationProfile: org}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	detail, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Acme Corp",
+		Organization: &UpdateOrganizationProfileInput{LegalName: "Acme Corp LLC", TaxID: "J-2"},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Acme Corp", detail.Party.DisplayName)
+	assert.Equal(t, "Acme Corp LLC", detail.OrganizationProfile.LegalName)
+	assert.Equal(t, "J-2", detail.OrganizationProfile.TaxID)
+}
+
+func TestPartyServiceUpdateRejectsMergedParty(t *testing.T) {
+	target := uuid.New()
+	mergedAt := partyTestNow()
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeIndividual,
+		DisplayName: "Merged", RecordStatus: domain.PartyRecordStatusMerged,
+		CanonicalPartyID: &target, DeletedAt: &mergedAt,
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	_, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Nope",
+	})
+
+	require.ErrorIs(t, err, domain.ErrPartyMerged)
+	assert.Nil(t, repo.updated)
+}
+
+func TestPartyServiceUpdateRejectsPartyTypeChange(t *testing.T) {
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeIndividual,
+		DisplayName: "Jane", RecordStatus: domain.PartyRecordStatusActive,
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+	organization := domain.PartyTypeOrganization
+
+	_, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Jane",
+		PartyType: &organization,
+	})
+
+	require.ErrorIs(t, err, domain.ErrPartyTypeImmutable)
+	assert.Nil(t, repo.updated)
+}
+
+func TestPartyServiceUpdateRejectsMismatchedProfile(t *testing.T) {
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeIndividual,
+		DisplayName: "Jane", RecordStatus: domain.PartyRecordStatusActive,
+		CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	_, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Jane",
+		Organization: &UpdateOrganizationProfileInput{LegalName: "Acme", TaxID: "J-1"},
+	})
+
+	require.ErrorIs(t, err, domain.ErrPartyTypeImmutable)
+	assert.Nil(t, repo.updated)
+}
+
+func TestPartyServiceUpdateReturnsNotFound(t *testing.T) {
+	repo := &fakePartyRepo{}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	_, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: testTenantID(), PartyID: uuid.New(), DisplayName: "Nope",
+	})
+
+	require.ErrorIs(t, err, domain.ErrPartyNotFound)
+}
+
+func TestPartyServiceUpdateRejectsDeletedParty(t *testing.T) {
+	deletedAt := partyTestNow()
+	party := &domain.Party{
+		ID: uuid.New(), TenantID: testTenantID(), PartyType: domain.PartyTypeIndividual,
+		DisplayName: "Deleted", RecordStatus: domain.PartyRecordStatusActive,
+		DeletedAt: &deletedAt, CreatedAt: partyTestNow(), UpdatedAt: partyTestNow(),
+	}
+	repo := &fakePartyRepo{forUpdate: &domain.PartyDetail{Party: party}}
+	uc := NewPartyService(repo, newFakeTxManager(), partyTestNow)
+
+	_, err := uc.Update(context.Background(), UpdatePartyInput{
+		TenantID: party.TenantID, PartyID: party.ID, DisplayName: "Nope",
+	})
+
+	require.ErrorIs(t, err, domain.ErrPartyNotFound)
+	assert.Nil(t, repo.updated)
 }

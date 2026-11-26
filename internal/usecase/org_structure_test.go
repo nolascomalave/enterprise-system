@@ -131,6 +131,14 @@ func (r *fakeOrgRepo) GetEmployee(ctx context.Context, id uuid.UUID) (*domain.Em
 	}
 	return e, nil
 }
+func (r *fakeOrgRepo) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	e, ok := r.employees[employeeID]
+	if !ok || e.TenantID != tenantID {
+		return nil, domain.ErrEmployeeNotFound
+	}
+	return e, nil
+}
+
 func (r *fakeOrgRepo) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {
 	out := make([]*domain.Employee, 0, len(r.employees))
 	for _, e := range r.employees {
@@ -592,4 +600,38 @@ func TestOrgStructureListCorporateGroupsPropagatesError(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "database down")
+}
+
+func TestOrgStructureGetEmployeeByID(t *testing.T) {
+	repo := newFakeOrgRepo()
+	tenantID := testTenantID()
+	employee := &domain.Employee{
+		PartyID: uuid.New(), TenantID: tenantID, EmployeeCode: "EMP-1",
+		Status: domain.EmployeeStatusActive, CreatedAt: orgTestNow(), UpdatedAt: orgTestNow(),
+	}
+	repo.employees[employee.PartyID] = employee
+	uc := NewOrgStructure(repo, newFakeTxManager(), orgTestNow)
+
+	got, err := uc.GetEmployeeByID(context.Background(), tenantID, employee.PartyID)
+
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, employee.PartyID, got.PartyID)
+	assert.Equal(t, "EMP-1", got.EmployeeCode)
+}
+
+func TestOrgStructureGetEmployeeByIDNotFound(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetEmployeeByID(context.Background(), testTenantID(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrEmployeeNotFound)
+}
+
+func TestOrgStructureGetEmployeeByIDRequiresTenant(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetEmployeeByID(context.Background(), uuid.Nil, uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrInvalidEmployee)
 }

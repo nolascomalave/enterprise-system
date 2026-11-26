@@ -574,3 +574,68 @@ func TestEmitInviteTokenRotatesActiveInvite(t *testing.T) {
 	}
 	assert.Equal(t, 1, active)
 }
+
+type fakeNotificationSender struct {
+	calls []notificationCall
+	err   error
+}
+
+type notificationCall struct {
+	tenantID uuid.UUID
+	userID   uuid.UUID
+	typ      string
+	title    string
+	resource domain.NotificationResource
+}
+
+func (f *fakeNotificationSender) SendNotification(
+	ctx context.Context,
+	tenantID, userID uuid.UUID,
+	typ, title string,
+	resource domain.NotificationResource,
+) (*domain.Notification, error) {
+	f.calls = append(f.calls, notificationCall{
+		tenantID: tenantID, userID: userID, typ: typ, title: title, resource: resource,
+	})
+	return &domain.Notification{}, f.err
+}
+
+func TestStartPendingRelationshipNotifiesHolding(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	notifier := &fakeNotificationSender{}
+	service.SetNotifier(notifier)
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+
+	relationship := startPending(t, service, holding, subsidiary)
+
+	require.Len(t, notifier.calls, 1)
+	assert.Equal(t, holding, notifier.calls[0].tenantID)
+	assert.Equal(t, uuid.Nil, notifier.calls[0].userID)
+	assert.Equal(t, "RELATIONSHIP_REQUESTED", notifier.calls[0].typ)
+	assert.Equal(t, "tenant_relationship", notifier.calls[0].resource.Type)
+	assert.Equal(t, relationship.ID, notifier.calls[0].resource.ID)
+}
+
+func TestEmitInviteTokenNotifiesSubsidiary(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+	relationship := startPending(t, service, holding, subsidiary)
+	notifier := &fakeNotificationSender{}
+	service.SetNotifier(notifier)
+
+	result, err := service.EmitInviteToken(context.Background(), EmitInviteTokenInput{
+		RelationshipID: relationship.ID, HoldingID: holding,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, notifier.calls, 1)
+	assert.Equal(t, subsidiary, notifier.calls[0].tenantID)
+	assert.Equal(t, uuid.Nil, notifier.calls[0].userID)
+	assert.Equal(t, "RELATIONSHIP_INVITE", notifier.calls[0].typ)
+	assert.Equal(t, "tenant_relationship_invite", notifier.calls[0].resource.Type)
+	assert.Equal(t, result.Invite.ID, notifier.calls[0].resource.ID)
+}

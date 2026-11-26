@@ -87,6 +87,21 @@ func (o *OrganizationProfile) Validate() error {
 	return nil
 }
 
+// Update replaces the mutable organization profile fields.
+func (o *OrganizationProfile) Update(legalName, tradeName, taxID string, now time.Time) error {
+	if o == nil {
+		return fmt.Errorf("%w: nil entity", ErrInvalidOrganizationProfile)
+	}
+	if o.DeletedAt != nil {
+		return ErrAlreadyDeleted
+	}
+	o.LegalName = strings.TrimSpace(legalName)
+	o.TradeName = strings.TrimSpace(tradeName)
+	o.TaxID = strings.TrimSpace(taxID)
+	o.UpdatedAt = now.UTC()
+	return o.Validate()
+}
+
 func (o *OrganizationProfile) SoftDelete(now time.Time) error {
 	if o.DeletedAt != nil {
 		return ErrAlreadyDeleted

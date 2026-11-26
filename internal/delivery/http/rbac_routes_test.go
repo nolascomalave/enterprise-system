@@ -60,3 +60,15 @@ func TestClientApplicationsListRouteUsesSettingsRead(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "settings:read", function)
 }
+
+func TestPartyUpdateRouteUsesPartyWrite(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodPut, "/api/v1/parties/:id")
+	require.True(t, ok)
+	require.Equal(t, "party:write", function)
+}
+
+func TestEmployeeGetByIDRouteUsesOrgRead(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodGet, "/api/v1/employees/:id")
+	require.True(t, ok)
+	require.Equal(t, "org:read", function)
+}

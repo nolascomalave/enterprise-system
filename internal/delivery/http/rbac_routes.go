@@ -7,6 +7,7 @@ var rbacRouteFunctions = map[string]string{
 	"POST /api/v1/parties":                            "party:write",
 	"GET /api/v1/parties":                             "party:read",
 	"GET /api/v1/parties/:id":                         "party:read",
+	"PUT /api/v1/parties/:id":                         "party:write",
 	"POST /api/v1/parties/merge":                      "party:write",
 	"POST /api/v1/parties/:id/names":                  "party:write",
 	"PUT /api/v1/parties/:id/names/:name_id/validity": "party:write",
@@ -22,6 +23,7 @@ var rbacRouteFunctions = map[string]string{
 	"POST /api/v1/departments/:id/contacts":  "org:write",
 	"POST /api/v1/departments/:id/addresses": "org:write",
 	"GET /api/v1/employees":                  "org:read",
+	"GET /api/v1/employees/:id":              "org:read",
 	"POST /api/v1/employees":                 "org:write",
 
 	"POST /api/v1/documents":           "documents:write",

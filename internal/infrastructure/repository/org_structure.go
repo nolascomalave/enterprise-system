@@ -382,6 +382,28 @@ func (r *OrgStructureRepository) GetEmployee(ctx context.Context, partyID uuid.U
 	return result, err
 }
 
+func (r *OrgStructureRepository) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	var result *domain.Employee
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		row, err := client.Employee.Query().
+			Where(
+				employee.ID(employeeID),
+				employee.TenantID(tenantID),
+				employee.DeletedAtIsNil(),
+			).
+			Only(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return domain.ErrEmployeeNotFound
+			}
+			return repoError(err)
+		}
+		result = toDomainEmployee(row)
+		return nil
+	})
+	return result, err
+}
+
 func (r *OrgStructureRepository) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {
 	var result []*domain.Employee
 	err := r.withClient(ctx, func(client *ent.Client) error {

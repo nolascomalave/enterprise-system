@@ -760,6 +760,45 @@ definitions:
       message:
         type: string
     type: object
+  enterprise-system_internal_delivery_http_dto.NotificationListEnvelope:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.NotificationResponse'
+        type: array
+      meta:
+        $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.NotificationListMeta'
+    type: object
+  enterprise-system_internal_delivery_http_dto.NotificationListMeta:
+    properties:
+      limit:
+        type: integer
+      offset:
+        type: integer
+      total:
+        type: integer
+    type: object
+  enterprise-system_internal_delivery_http_dto.NotificationResponse:
+    properties:
+      body:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      is_read:
+        type: boolean
+      read_at:
+        type: string
+      resource_id:
+        type: string
+      resource_type:
+        type: string
+      title:
+        type: string
+      type:
+        type: string
+    type: object
   enterprise-system_internal_delivery_http_dto.OrganizationProfileResponse:
     properties:
       created_at:
@@ -1108,6 +1147,15 @@ definitions:
       otp_code:
         type: string
     type: object
+  enterprise-system_internal_delivery_http_dto.UpdateOrganizationProfileRequest:
+    properties:
+      legal_name:
+        type: string
+      tax_id:
+        type: string
+      trade_name:
+        type: string
+    type: object
   enterprise-system_internal_delivery_http_dto.UpdatePartyNameValidityRequest:
     properties:
       is_primary:
@@ -1116,6 +1164,32 @@ definitions:
         type: string
       ordering:
         type: integer
+    type: object
+  enterprise-system_internal_delivery_http_dto.UpdatePartyRequest:
+    properties:
+      display_name:
+        type: string
+      organization_profile:
+        $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.UpdateOrganizationProfileRequest'
+      party_type:
+        type: string
+      person_profile:
+        $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.UpdatePersonProfileRequest'
+    required:
+    - display_name
+    type: object
+  enterprise-system_internal_delivery_http_dto.UpdatePersonProfileRequest:
+    properties:
+      birth_date:
+        type: string
+      first_name:
+        type: string
+      last_name:
+        type: string
+      middle_name:
+        type: string
+      second_last_name:
+        type: string
     type: object
   enterprise-system_internal_delivery_http_dto.UpdatePreferencesRequest:
     properties:
@@ -1993,6 +2067,43 @@ paths:
       summary: Create an employee
       tags:
       - Employees
+  /employees/{id}:
+    get:
+      description: Returns an active employee from the authenticated tenant.
+      parameters:
+      - description: Employee party UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.EmployeeEnvelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get an employee by ID
+      tags:
+      - Employees
   /health:
     get:
       description: Returns the liveness state of the API server.
@@ -2175,6 +2286,102 @@ paths:
       summary: List locations
       tags:
       - Locations
+  /notifications:
+    get:
+      description: Returns tenant-wide and user-targeted notifications with the current
+        user's read state.
+      parameters:
+      - description: Page size (default 20, max 100)
+        in: query
+        name: limit
+        type: integer
+      - description: Page offset
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.NotificationListEnvelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the current user's notifications
+      tags:
+      - Notifications
+  /notifications/{id}/read:
+    put:
+      description: Marks a notification as read for the authenticated user.
+      parameters:
+      - description: Notification UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Mark a notification as read
+      tags:
+      - Notifications
+  /notifications/stream:
+    get:
+      description: Opens an SSE connection for the authenticated user's tenant. Events
+        targeted at another user are filtered out.
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: SSE stream
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Stream in-app notifications
+      tags:
+      - Notifications
   /oauth/token:
     post:
       consumes:
@@ -2342,6 +2549,55 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a party by ID
+      tags:
+      - Parties
+    put:
+      consumes:
+      - application/json
+      description: Updates the party display name and its 1:1 profile. party_type
+        is immutable and MERGED parties cannot be edited.
+      parameters:
+      - description: Party UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Party and profile data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.UpdatePartyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.PartyEnvelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Update a party
       tags:
       - Parties
   /parties/{id}/identity-documents:
