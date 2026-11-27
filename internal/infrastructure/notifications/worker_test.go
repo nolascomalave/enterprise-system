@@ -130,3 +130,18 @@ func TestNotificationWorkerPropagatesTenantListingError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "db down")
 }
+
+func TestNotificationWorkerProcessesTenantWithoutEvents(t *testing.T) {
+	tenantID := uuid.New()
+	repo := &fakeOutboxRepository{
+		tenants: []uuid.UUID{tenantID},
+		events:  map[uuid.UUID][]*domain.NotificationEvent{},
+	}
+	publisher := &fakePublisher{}
+	binder := &fakeBinder{}
+	worker := NewWorker(repo, publisher, &fakeTx{}, binder, time.Second)
+
+	require.NoError(t, worker.ProcessOnce(context.Background()))
+	assert.Equal(t, tenantID, binder.tenantID)
+	assert.Zero(t, publisher.calls)
+}

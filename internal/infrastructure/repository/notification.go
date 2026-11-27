@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"enterprise-system/ent"
+	"enterprise-system/ent/subscription"
 	"enterprise-system/internal/domain"
 	"github.com/google/uuid"
 )
@@ -189,23 +190,21 @@ func (r *NotificationRepository) MarkRead(
 func (r *NotificationRepository) ListTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	var result []uuid.UUID
 	err := r.withClient(ctx, func(client *ent.Client) error {
-		rows, err := client.QueryContext(ctx, `
-			SELECT id
-			  FROM global.subscriptions
-			 WHERE status = 'ACTIVE' AND deleted_at IS NULL
-			 ORDER BY id`)
+		rows, err := client.Subscription.Query().
+			Where(
+				subscription.StatusEQ(subscription.StatusACTIVE),
+				subscription.DeletedAtIsNil(),
+			).
+			Order(ent.Asc(subscription.FieldID)).
+			All(ctx)
 		if err != nil {
 			return repoError(err)
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var id uuid.UUID
-			if err := rows.Scan(&id); err != nil {
-				return repoError(err)
-			}
-			result = append(result, id)
+		result = make([]uuid.UUID, 0, len(rows))
+		for _, row := range rows {
+			result = append(result, row.ID)
 		}
-		return repoError(rows.Err())
+		return nil
 	})
 	return result, err
 }

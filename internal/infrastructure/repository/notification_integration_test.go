@@ -89,3 +89,36 @@ func TestNotificationRepositoryCreateListReadAndOutbox(t *testing.T) {
 	})
 	require.ErrorIs(t, err, errNotificationsRollback)
 }
+
+func TestNotificationRepositoryListTenantIDsOutsideTransaction(t *testing.T) {
+	client, manager := openRepositoryIntegrationClient(t)
+	repo := repository.NewNotificationRepository(client)
+	tenantID := uuid.New()
+	ctx := enttenant.WithSessionContext(context.Background(), enttenant.SessionContext{TenantID: tenantID})
+
+	err := manager.WithinTransaction(ctx, func(ctx context.Context) error {
+		tx, ok := transaction.TxFromContext(ctx)
+		require.True(t, ok)
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO global.subscriptions (id, name, slug, status)
+			VALUES ($1, 'Worker Tenant', $2, 'ACTIVE')`,
+			tenantID, "worker-"+tenantID.String())
+		return err
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = manager.WithinTransaction(ctx, func(ctx context.Context) error {
+			tx, ok := transaction.TxFromContext(ctx)
+			if !ok {
+				return nil
+			}
+			_, err := tx.ExecContext(ctx, `DELETE FROM global.subscriptions WHERE id = $1`, tenantID)
+			return err
+		})
+	})
+
+	tenants, err := repo.ListTenantIDs(context.Background())
+
+	require.NoError(t, err)
+	assert.Contains(t, tenants, tenantID)
+}
