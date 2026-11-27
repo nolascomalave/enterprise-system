@@ -88,6 +88,7 @@ var (
 	ErrTenantInactive                 = errors.New("tenant is inactive or deleted")
 	ErrInvalidTenantRelationship      = errors.New("invalid tenant relationship")
 	ErrTenantRelationshipNotFound     = errors.New("tenant relationship not found")
+	ErrRelationshipNotFound           = errors.New("relationship not found")
 	ErrInvalidRelationshipTransition  = errors.New("invalid tenant relationship status transition")
 	ErrRelationshipAlreadyPending     = errors.New("a pending relationship already exists")
 	ErrInvalidRelationshipInvite      = errors.New("invalid tenant relationship invite")

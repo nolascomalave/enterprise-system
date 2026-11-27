@@ -43,6 +43,8 @@ var rbacRouteFunctions = map[string]string{
 	"GET /api/v1/corporate-groups":      "org:read",
 	"POST /api/v1/corporate-groups":     "org:write",
 
+	"GET /api/v1/tenant-relationships":                 "org:read",
+	"GET /api/v1/tenant-relationships/:id":             "org:read",
 	"POST /api/v1/tenant-relationships/initiate":       "tenant_relationship:write",
 	"POST /api/v1/tenant-relationships/consume-token":  "tenant_relationship:write",
 	"POST /api/v1/tenant-relationships/:id/emit-token": "tenant_relationship:write",

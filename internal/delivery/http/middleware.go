@@ -109,6 +109,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, domain.ErrPermissionNotFound),
 		errors.Is(err, domain.ErrMenuOptionFunctionNotFound),
 		errors.Is(err, domain.ErrTenantRelationshipNotFound),
+		errors.Is(err, domain.ErrRelationshipNotFound),
 		errors.Is(err, domain.ErrRelationshipInviteNotFound),
 		errors.Is(err, domain.ErrTenantTransferNotFound):
 		return http.StatusNotFound, "not_found"

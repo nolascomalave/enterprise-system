@@ -2732,6 +2732,52 @@ const docTemplate = `{
                 }
             }
         },
+        "/tenant-relationships": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lists relationships where the authenticated tenant is holding or subsidiary.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tenant Relationships"
+                ],
+                "summary": "List tenant relationships",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Client application UUID",
+                        "name": "X-App-Client-ID",
+                        "in": "header",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailListEnvelope"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/tenant-relationships/consume-token": {
             "post": {
                 "security": [
@@ -2853,6 +2899,71 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/tenant-relationships/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns a relationship where the authenticated tenant is holding or subsidiary.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Tenant Relationships"
+                ],
+                "summary": "Get a tenant relationship",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Client application UUID",
+                        "name": "X-App-Client-ID",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Relationship UUID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailEnvelope"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse"
                         }
@@ -3100,6 +3211,14 @@ const docTemplate = `{
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "Revocation reason",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipReasonRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -4844,6 +4963,78 @@ const docTemplate = `{
                 }
             }
         },
+        "enterprise-system_internal_delivery_http_dto.RelationshipDetailEnvelope": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse"
+                }
+            }
+        },
+        "enterprise-system_internal_delivery_http_dto.RelationshipDetailListEnvelope": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse"
+                    }
+                }
+            }
+        },
+        "enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse": {
+            "type": "object",
+            "properties": {
+                "approved_at": {
+                    "type": "string"
+                },
+                "cancellation_reason": {
+                    "type": "string"
+                },
+                "ends_at": {
+                    "type": "string"
+                },
+                "holding_name": {
+                    "type": "string"
+                },
+                "holding_tenant_id": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "rejected_at": {
+                    "type": "string"
+                },
+                "rejection_reason": {
+                    "type": "string"
+                },
+                "relationship_type": {
+                    "type": "string"
+                },
+                "requested_at": {
+                    "type": "string"
+                },
+                "revocation_reason": {
+                    "type": "string"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "subsidiary_name": {
+                    "type": "string"
+                },
+                "subsidiary_tenant_id": {
+                    "type": "string"
+                },
+                "token_emitted_at": {
+                    "type": "string"
+                }
+            }
+        },
         "enterprise-system_internal_delivery_http_dto.RelationshipReasonRequest": {
             "type": "object",
             "properties": {
@@ -4961,6 +5152,12 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "requested_at": {
+                    "type": "string"
+                },
+                "revocation_reason": {
+                    "type": "string"
+                },
+                "revoked_at": {
                     "type": "string"
                 },
                 "status": {

@@ -1051,6 +1051,53 @@ definitions:
       tenant_id:
         type: string
     type: object
+  enterprise-system_internal_delivery_http_dto.RelationshipDetailEnvelope:
+    properties:
+      data:
+        $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse'
+    type: object
+  enterprise-system_internal_delivery_http_dto.RelationshipDetailListEnvelope:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse'
+        type: array
+    type: object
+  enterprise-system_internal_delivery_http_dto.RelationshipDetailResponse:
+    properties:
+      approved_at:
+        type: string
+      cancellation_reason:
+        type: string
+      ends_at:
+        type: string
+      holding_name:
+        type: string
+      holding_tenant_id:
+        type: string
+      id:
+        type: string
+      rejected_at:
+        type: string
+      rejection_reason:
+        type: string
+      relationship_type:
+        type: string
+      requested_at:
+        type: string
+      revocation_reason:
+        type: string
+      revoked_at:
+        type: string
+      status:
+        type: string
+      subsidiary_name:
+        type: string
+      subsidiary_tenant_id:
+        type: string
+      token_emitted_at:
+        type: string
+    type: object
   enterprise-system_internal_delivery_http_dto.RelationshipReasonRequest:
     properties:
       reason:
@@ -1127,6 +1174,10 @@ definitions:
       relationship_type:
         type: string
       requested_at:
+        type: string
+      revocation_reason:
+        type: string
+      revoked_at:
         type: string
       status:
         type: string
@@ -3042,6 +3093,79 @@ paths:
       summary: List role types
       tags:
       - Catalogs
+  /tenant-relationships:
+    get:
+      description: Lists relationships where the authenticated tenant is holding or
+        subsidiary.
+      parameters:
+      - description: Client application UUID
+        in: header
+        name: X-App-Client-ID
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailListEnvelope'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List tenant relationships
+      tags:
+      - Tenant Relationships
+  /tenant-relationships/{id}:
+    get:
+      description: Returns a relationship where the authenticated tenant is holding
+        or subsidiary.
+      parameters:
+      - description: Client application UUID
+        in: header
+        name: X-App-Client-ID
+        required: true
+        type: string
+      - description: Relationship UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipDetailEnvelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get a tenant relationship
+      tags:
+      - Tenant Relationships
   /tenant-relationships/{id}/cancel:
     post:
       consumes:
@@ -3191,6 +3315,11 @@ paths:
         name: id
         required: true
         type: string
+      - description: Revocation reason
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/enterprise-system_internal_delivery_http_dto.RelationshipReasonRequest'
       produces:
       - application/json
       responses:

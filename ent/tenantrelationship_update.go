@@ -162,6 +162,46 @@ func (_u *TenantRelationshipUpdate) ClearCanceledAt() *TenantRelationshipUpdate 
 	return _u
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (_u *TenantRelationshipUpdate) SetRevokedAt(v time.Time) *TenantRelationshipUpdate {
+	_u.mutation.SetRevokedAt(v)
+	return _u
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_u *TenantRelationshipUpdate) SetNillableRevokedAt(v *time.Time) *TenantRelationshipUpdate {
+	if v != nil {
+		_u.SetRevokedAt(*v)
+	}
+	return _u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (_u *TenantRelationshipUpdate) ClearRevokedAt() *TenantRelationshipUpdate {
+	_u.mutation.ClearRevokedAt()
+	return _u
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (_u *TenantRelationshipUpdate) SetRevocationReason(v string) *TenantRelationshipUpdate {
+	_u.mutation.SetRevocationReason(v)
+	return _u
+}
+
+// SetNillableRevocationReason sets the "revocation_reason" field if the given value is not nil.
+func (_u *TenantRelationshipUpdate) SetNillableRevocationReason(v *string) *TenantRelationshipUpdate {
+	if v != nil {
+		_u.SetRevocationReason(*v)
+	}
+	return _u
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (_u *TenantRelationshipUpdate) ClearRevocationReason() *TenantRelationshipUpdate {
+	_u.mutation.ClearRevocationReason()
+	return _u
+}
+
 // SetEndsAt sets the "ends_at" field.
 func (_u *TenantRelationshipUpdate) SetEndsAt(v time.Time) *TenantRelationshipUpdate {
 	_u.mutation.SetEndsAt(v)
@@ -380,6 +420,18 @@ func (_u *TenantRelationshipUpdate) sqlSave(ctx context.Context) (_node int, err
 	}
 	if _u.mutation.CanceledAtCleared() {
 		_spec.ClearField(tenantrelationship.FieldCanceledAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RevokedAt(); ok {
+		_spec.SetField(tenantrelationship.FieldRevokedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RevokedAtCleared() {
+		_spec.ClearField(tenantrelationship.FieldRevokedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RevocationReason(); ok {
+		_spec.SetField(tenantrelationship.FieldRevocationReason, field.TypeString, value)
+	}
+	if _u.mutation.RevocationReasonCleared() {
+		_spec.ClearField(tenantrelationship.FieldRevocationReason, field.TypeString)
 	}
 	if value, ok := _u.mutation.EndsAt(); ok {
 		_spec.SetField(tenantrelationship.FieldEndsAt, field.TypeTime, value)
@@ -644,6 +696,46 @@ func (_u *TenantRelationshipUpdateOne) ClearCanceledAt() *TenantRelationshipUpda
 	return _u
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (_u *TenantRelationshipUpdateOne) SetRevokedAt(v time.Time) *TenantRelationshipUpdateOne {
+	_u.mutation.SetRevokedAt(v)
+	return _u
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_u *TenantRelationshipUpdateOne) SetNillableRevokedAt(v *time.Time) *TenantRelationshipUpdateOne {
+	if v != nil {
+		_u.SetRevokedAt(*v)
+	}
+	return _u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (_u *TenantRelationshipUpdateOne) ClearRevokedAt() *TenantRelationshipUpdateOne {
+	_u.mutation.ClearRevokedAt()
+	return _u
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (_u *TenantRelationshipUpdateOne) SetRevocationReason(v string) *TenantRelationshipUpdateOne {
+	_u.mutation.SetRevocationReason(v)
+	return _u
+}
+
+// SetNillableRevocationReason sets the "revocation_reason" field if the given value is not nil.
+func (_u *TenantRelationshipUpdateOne) SetNillableRevocationReason(v *string) *TenantRelationshipUpdateOne {
+	if v != nil {
+		_u.SetRevocationReason(*v)
+	}
+	return _u
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (_u *TenantRelationshipUpdateOne) ClearRevocationReason() *TenantRelationshipUpdateOne {
+	_u.mutation.ClearRevocationReason()
+	return _u
+}
+
 // SetEndsAt sets the "ends_at" field.
 func (_u *TenantRelationshipUpdateOne) SetEndsAt(v time.Time) *TenantRelationshipUpdateOne {
 	_u.mutation.SetEndsAt(v)
@@ -892,6 +984,18 @@ func (_u *TenantRelationshipUpdateOne) sqlSave(ctx context.Context) (_node *Tena
 	}
 	if _u.mutation.CanceledAtCleared() {
 		_spec.ClearField(tenantrelationship.FieldCanceledAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RevokedAt(); ok {
+		_spec.SetField(tenantrelationship.FieldRevokedAt, field.TypeTime, value)
+	}
+	if _u.mutation.RevokedAtCleared() {
+		_spec.ClearField(tenantrelationship.FieldRevokedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RevocationReason(); ok {
+		_spec.SetField(tenantrelationship.FieldRevocationReason, field.TypeString, value)
+	}
+	if _u.mutation.RevocationReasonCleared() {
+		_spec.ClearField(tenantrelationship.FieldRevocationReason, field.TypeString)
 	}
 	if value, ok := _u.mutation.EndsAt(); ok {
 		_spec.SetField(tenantrelationship.FieldEndsAt, field.TypeTime, value)

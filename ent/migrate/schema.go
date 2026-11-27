@@ -2590,11 +2590,13 @@ var (
 		{Name: "tenant_id_holding", Type: field.TypeUUID},
 		{Name: "tenant_id_subsidiary", Type: field.TypeUUID},
 		{Name: "relationship_type", Type: field.TypeString},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "APPROVED", "REJECTED", "CANCELED"}, Default: "PENDING"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "APPROVED", "REJECTED", "CANCELED", "REVOKED"}, Default: "PENDING"},
 		{Name: "requested_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "approved_at", Type: field.TypeTime, Nullable: true},
 		{Name: "rejected_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revocation_reason", Type: field.TypeString, Nullable: true},
 		{Name: "ends_at", Type: field.TypeTime, Nullable: true},
 		{Name: "rejection_reason", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime, Default: schema.Expr("now()")},
@@ -2636,6 +2638,7 @@ var (
 		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
 		{Name: "token_hash", Type: field.TypeBytes},
 		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "issued_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "consumed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_by_tenant_id", Type: field.TypeUUID, Nullable: true},
@@ -2651,7 +2654,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "tenant_relationship_invites_tenant_relationships_invites",
-				Columns:    []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns:    []*schema.Column{TenantRelationshipInvitesColumns[9]},
 				RefColumns: []*schema.Column{TenantRelationshipsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2665,7 +2668,7 @@ var (
 			{
 				Name:    "tenantrelationshipinvite_relationship_id",
 				Unique:  false,
-				Columns: []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns: []*schema.Column{TenantRelationshipInvitesColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "canceled_at IS NOT NULL",
 				},
@@ -2673,7 +2676,7 @@ var (
 			{
 				Name:    "tenantrelationshipinvite_relationship_id",
 				Unique:  false,
-				Columns: []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns: []*schema.Column{TenantRelationshipInvitesColumns[9]},
 			},
 		},
 	}

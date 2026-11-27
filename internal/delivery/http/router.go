@@ -195,6 +195,8 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		protected.GET("/platform/status", oauthHandler.PlatformStatus)
 		protected.GET("/rbac/my-permissions", rbacHandler.MyPermissions)
 		protected.GET("/rbac/my-menu", rbacHandler.MyMenu)
+		protected.GET("/tenant-relationships", tenantRelationshipHandler.ListRelationships)
+		protected.GET("/tenant-relationships/:id", tenantRelationshipHandler.GetRelationshipByID)
 		protected.POST("/tenant-relationships/initiate", tenantRelationshipHandler.Initiate)
 		protected.POST("/tenant-relationships/consume-token", tenantRelationshipHandler.ConsumeToken)
 		protected.POST("/tenant-relationships/:id/emit-token", tenantRelationshipHandler.EmitToken)

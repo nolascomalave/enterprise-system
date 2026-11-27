@@ -34,7 +34,7 @@ func (TenantRelationship) Fields() []ent.Field {
 		field.String("relationship_type").
 			NotEmpty(),
 		field.Enum("status").
-			Values("PENDING", "APPROVED", "REJECTED", "CANCELED").
+			Values("PENDING", "APPROVED", "REJECTED", "CANCELED", "REVOKED").
 			Default("PENDING"),
 		field.Time("requested_at").
 			Default(time.Now).
@@ -46,6 +46,12 @@ func (TenantRelationship) Fields() []ent.Field {
 			Optional().
 			Nillable(),
 		field.Time("canceled_at").
+			Optional().
+			Nillable(),
+		field.Time("revoked_at").
+			Optional().
+			Nillable(),
+		field.String("revocation_reason").
 			Optional().
 			Nillable(),
 		field.Time("ends_at").

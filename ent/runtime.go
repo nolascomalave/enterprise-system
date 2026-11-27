@@ -1254,11 +1254,11 @@ func init() {
 	// tenantrelationship.DefaultRequestedAt holds the default value on creation for the requested_at field.
 	tenantrelationship.DefaultRequestedAt = tenantrelationshipDescRequestedAt.Default.(func() time.Time)
 	// tenantrelationshipDescCreatedAt is the schema descriptor for created_at field.
-	tenantrelationshipDescCreatedAt := tenantrelationshipFields[11].Descriptor()
+	tenantrelationshipDescCreatedAt := tenantrelationshipFields[13].Descriptor()
 	// tenantrelationship.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tenantrelationship.DefaultCreatedAt = tenantrelationshipDescCreatedAt.Default.(func() time.Time)
 	// tenantrelationshipDescUpdatedAt is the schema descriptor for updated_at field.
-	tenantrelationshipDescUpdatedAt := tenantrelationshipFields[12].Descriptor()
+	tenantrelationshipDescUpdatedAt := tenantrelationshipFields[14].Descriptor()
 	// tenantrelationship.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	tenantrelationship.DefaultUpdatedAt = tenantrelationshipDescUpdatedAt.Default.(func() time.Time)
 	// tenantrelationship.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -1273,12 +1273,16 @@ func init() {
 	tenantrelationshipinviteDescTokenHash := tenantrelationshipinviteFields[2].Descriptor()
 	// tenantrelationshipinvite.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	tenantrelationshipinvite.TokenHashValidator = tenantrelationshipinviteDescTokenHash.Validators[0].(func([]byte) error)
+	// tenantrelationshipinviteDescIssuedAt is the schema descriptor for issued_at field.
+	tenantrelationshipinviteDescIssuedAt := tenantrelationshipinviteFields[4].Descriptor()
+	// tenantrelationshipinvite.DefaultIssuedAt holds the default value on creation for the issued_at field.
+	tenantrelationshipinvite.DefaultIssuedAt = tenantrelationshipinviteDescIssuedAt.Default.(func() time.Time)
 	// tenantrelationshipinviteDescCreatedAt is the schema descriptor for created_at field.
-	tenantrelationshipinviteDescCreatedAt := tenantrelationshipinviteFields[7].Descriptor()
+	tenantrelationshipinviteDescCreatedAt := tenantrelationshipinviteFields[8].Descriptor()
 	// tenantrelationshipinvite.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tenantrelationshipinvite.DefaultCreatedAt = tenantrelationshipinviteDescCreatedAt.Default.(func() time.Time)
 	// tenantrelationshipinviteDescUpdatedAt is the schema descriptor for updated_at field.
-	tenantrelationshipinviteDescUpdatedAt := tenantrelationshipinviteFields[8].Descriptor()
+	tenantrelationshipinviteDescUpdatedAt := tenantrelationshipinviteFields[9].Descriptor()
 	// tenantrelationshipinvite.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	tenantrelationshipinvite.DefaultUpdatedAt = tenantrelationshipinviteDescUpdatedAt.Default.(func() time.Time)
 	// tenantrelationshipinvite.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

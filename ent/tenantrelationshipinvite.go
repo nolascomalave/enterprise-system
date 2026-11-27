@@ -25,6 +25,8 @@ type TenantRelationshipInvite struct {
 	TokenHash []byte `json:"token_hash,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt time.Time `json:"expires_at,omitempty"`
+	// IssuedAt holds the value of the "issued_at" field.
+	IssuedAt time.Time `json:"issued_at,omitempty"`
 	// ConsumedAt holds the value of the "consumed_at" field.
 	ConsumedAt *time.Time `json:"consumed_at,omitempty"`
 	// CanceledAt holds the value of the "canceled_at" field.
@@ -70,7 +72,7 @@ func (*TenantRelationshipInvite) scanValues(columns []string) ([]any, error) {
 			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		case tenantrelationshipinvite.FieldTokenHash:
 			values[i] = new([]byte)
-		case tenantrelationshipinvite.FieldExpiresAt, tenantrelationshipinvite.FieldConsumedAt, tenantrelationshipinvite.FieldCanceledAt, tenantrelationshipinvite.FieldCreatedAt, tenantrelationshipinvite.FieldUpdatedAt:
+		case tenantrelationshipinvite.FieldExpiresAt, tenantrelationshipinvite.FieldIssuedAt, tenantrelationshipinvite.FieldConsumedAt, tenantrelationshipinvite.FieldCanceledAt, tenantrelationshipinvite.FieldCreatedAt, tenantrelationshipinvite.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		case tenantrelationshipinvite.FieldID, tenantrelationshipinvite.FieldRelationshipID:
 			values[i] = new(uuid.UUID)
@@ -112,6 +114,12 @@ func (_m *TenantRelationshipInvite) assignValues(columns []string, values []any)
 				return fmt.Errorf("unexpected type %T for field expires_at", values[i])
 			} else if value.Valid {
 				_m.ExpiresAt = value.Time
+			}
+		case tenantrelationshipinvite.FieldIssuedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field issued_at", values[i])
+			} else if value.Valid {
+				_m.IssuedAt = value.Time
 			}
 		case tenantrelationshipinvite.FieldConsumedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -195,6 +203,9 @@ func (_m *TenantRelationshipInvite) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("expires_at=")
 	builder.WriteString(_m.ExpiresAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("issued_at=")
+	builder.WriteString(_m.IssuedAt.Format(time.ANSIC))
 	builder.WriteString(", ")
 	if v := _m.ConsumedAt; v != nil {
 		builder.WriteString("consumed_at=")

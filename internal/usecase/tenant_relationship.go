@@ -22,6 +22,8 @@ type TenantRelationshipUseCase interface {
 	RejectRelationship(ctx context.Context, input RejectRelationshipInput) (*domain.TenantRelationship, error)
 	ConsumeInviteToken(ctx context.Context, input ConsumeInviteTokenInput) (*domain.TenantRelationship, error)
 	RevokeApprovedRelationship(ctx context.Context, input RevokeApprovedRelationshipInput) (*domain.TenantRelationship, error)
+	ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error)
+	GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error)
 }
 
 type TenantRelationshipService struct {
@@ -168,6 +170,7 @@ func (s *TenantRelationshipService) EmitInviteToken(
 			RelationshipID: relationship.ID,
 			TokenHash:      inviteHash,
 			ExpiresAt:      now.Add(input.TTL),
+			IssuedAt:       now,
 			CreatedAt:      now,
 			UpdatedAt:      now,
 		}
@@ -372,6 +375,7 @@ func (s *TenantRelationshipService) ConsumeInviteToken(
 type RevokeApprovedRelationshipInput struct {
 	RelationshipID uuid.UUID
 	HoldingID      uuid.UUID
+	Reason         string
 }
 
 func (s *TenantRelationshipService) RevokeApprovedRelationship(
@@ -395,10 +399,9 @@ func (s *TenantRelationshipService) RevokeApprovedRelationship(
 		if relationship.TenantIDHolding != input.HoldingID {
 			return validationError("forbidden", "only the holding can revoke the relationship", domain.ErrUnauthorizedRelationshipAction)
 		}
-		relationship.Status = domain.RelationshipCanceled
-		relationship.CanceledAt = &now
-		relationship.EndsAt = &now
-		relationship.UpdatedAt = now
+		if err := relationship.Revoke(now, input.Reason); err != nil {
+			return err
+		}
 		if err := s.repo.UpdateRelationship(ctx, relationship); err != nil {
 			return fmt.Errorf("revoke relationship: %w", err)
 		}
@@ -422,4 +425,29 @@ func newInviteCode() (string, []byte, error) {
 	code := hex.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(code))
 	return code, hash[:], nil
+}
+
+func (s *TenantRelationshipService) ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error) {
+	if tenantID == uuid.Nil {
+		return nil, validationError("invalid_tenant", "tenant_id is required", domain.ErrInvalidTenantRelationship)
+	}
+	return readWithinTransaction(ctx, s.tx, func(ctx context.Context) ([]*domain.RelationshipDetail, error) {
+		return s.repo.List(ctx, tenantID)
+	})
+}
+
+func (s *TenantRelationshipService) GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error) {
+	if tenantID == uuid.Nil || relationshipID == uuid.Nil {
+		return nil, validationError("invalid_relationship", "tenant_id and relationship_id are required", domain.ErrInvalidTenantRelationship)
+	}
+	detail, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.RelationshipDetail, error) {
+		return s.repo.GetByID(ctx, tenantID, relationshipID)
+	})
+	if errors.Is(err, domain.ErrRelationshipNotFound) {
+		return nil, notFoundError("relationship_not_found", "relationship not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get relationship: %w", err)
+	}
+	return detail, nil
 }
