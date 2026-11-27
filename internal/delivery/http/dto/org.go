@@ -124,6 +124,16 @@ type CorporateGroupListEnvelope struct {
 	Data []CorporateGroupResponse `json:"data"`
 }
 
+type DepartmentGroupResponse struct {
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+}
+
+type DepartmentGroupListEnvelope struct {
+	Data []DepartmentGroupResponse `json:"data"`
+}
+
 type EmployeeEnvelope struct {
 	Data EmployeeResponse `json:"data"`
 }
@@ -181,6 +191,23 @@ func NewCorporateGroupListResponse(groups []*domain.CorporateGroup) []CorporateG
 	result := make([]CorporateGroupResponse, 0, len(groups))
 	for _, group := range groups {
 		result = append(result, NewCorporateGroupResponse(group))
+	}
+	return result
+}
+
+func NewDepartmentGroupResponse(group *domain.CorporateGroup) DepartmentGroupResponse {
+	if group == nil {
+		return DepartmentGroupResponse{}
+	}
+	return DepartmentGroupResponse{
+		ID: group.ID.String(), Name: group.Name, Description: group.Description,
+	}
+}
+
+func NewDepartmentGroupListResponse(groups []*domain.CorporateGroup) []DepartmentGroupResponse {
+	result := make([]DepartmentGroupResponse, 0, len(groups))
+	for _, group := range groups {
+		result = append(result, NewDepartmentGroupResponse(group))
 	}
 	return result
 }

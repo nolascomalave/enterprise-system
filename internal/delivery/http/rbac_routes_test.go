@@ -72,3 +72,14 @@ func TestEmployeeGetByIDRouteUsesOrgRead(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "org:read", function)
 }
+
+func TestDepartmentDetailAndGroupsRoutesUseOrgRead(t *testing.T) {
+	for _, path := range []string{
+		"/api/v1/departments/:id",
+		"/api/v1/departments/:id/groups",
+	} {
+		function, ok := requiredRBACFunction(http.MethodGet, path)
+		require.True(t, ok, path)
+		require.Equal(t, "org:read", function, path)
+	}
+}

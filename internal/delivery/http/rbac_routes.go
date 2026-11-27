@@ -18,6 +18,8 @@ var rbacRouteFunctions = map[string]string{
 	"POST /api/v1/jobs":                      "org:write",
 	"PUT /api/v1/jobs/:id":                   "org:write",
 	"GET /api/v1/departments":                "org:read",
+	"GET /api/v1/departments/:id":            "org:read",
+	"GET /api/v1/departments/:id/groups":     "org:read",
 	"POST /api/v1/departments":               "org:write",
 	"POST /api/v1/departments/:id/groups":    "org:write",
 	"POST /api/v1/departments/:id/contacts":  "org:write",

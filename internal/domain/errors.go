@@ -20,6 +20,7 @@ var (
 	ErrInvalidJobFamily              = errors.New("invalid job family")
 	ErrInvalidJob                    = errors.New("invalid job")
 	ErrInvalidDepartment             = errors.New("invalid department")
+	ErrDepartmentNotFound            = errors.New("department not found")
 	ErrInvalidEmployee               = errors.New("invalid employee")
 	ErrEmployeeNotFound              = errors.New("employee not found")
 	ErrInvalidEmployeeAssignment     = errors.New("invalid employee assignment")

@@ -2,10 +2,12 @@ package repository
 
 import (
 	"context"
+	"sort"
 
 	"enterprise-system/ent"
 	"enterprise-system/ent/corporategroup"
 	"enterprise-system/ent/department"
+	"enterprise-system/ent/departmentgroupassignment"
 	"enterprise-system/ent/departmenttranslation"
 	"enterprise-system/ent/employee"
 	"enterprise-system/internal/domain"
@@ -204,6 +206,58 @@ func (r *OrgStructureRepository) GetDepartment(ctx context.Context, id uuid.UUID
 			return repoError(err)
 		}
 		result = toDomainDepartment(e)
+		return nil
+	})
+	return result, err
+}
+
+func (r *OrgStructureRepository) GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error) {
+	var result *domain.Department
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		row, err := client.Department.Query().
+			Where(
+				department.ID(departmentID),
+				department.TenantID(tenantID),
+				department.DeletedAtIsNil(),
+			).
+			Only(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return domain.ErrDepartmentNotFound
+			}
+			return repoError(err)
+		}
+		result = toDomainDepartment(row)
+		return nil
+	})
+	return result, err
+}
+
+func (r *OrgStructureRepository) GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error) {
+	var result []*domain.CorporateGroup
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		rows, err := client.DepartmentGroupAssignment.Query().
+			Where(
+				departmentgroupassignment.TenantID(tenantID),
+				departmentgroupassignment.DepartmentID(departmentID),
+			).
+			WithCorporateGroup(func(q *ent.CorporateGroupQuery) {
+				q.Where(corporategroup.DeletedAtIsNil())
+			}).
+			All(ctx)
+		if err != nil {
+			return repoError(err)
+		}
+		result = make([]*domain.CorporateGroup, 0, len(rows))
+		for _, row := range rows {
+			if row.Edges.CorporateGroup == nil {
+				continue
+			}
+			result = append(result, toDomainCorporateGroup(row.Edges.CorporateGroup))
+		}
+		sort.SliceStable(result, func(i, j int) bool {
+			return result[i].Name < result[j].Name
+		})
 		return nil
 	})
 	return result, err

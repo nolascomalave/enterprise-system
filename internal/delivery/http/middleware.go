@@ -86,6 +86,7 @@ func mapSentinelError(err error) (int, string) {
 		return http.StatusUnauthorized, "unauthorized"
 	case errors.Is(err, domain.ErrPartyNotFound),
 		errors.Is(err, domain.ErrEmployeeNotFound),
+		errors.Is(err, domain.ErrDepartmentNotFound),
 		errors.Is(err, domain.ErrContactMechanismNotFound),
 		errors.Is(err, domain.ErrPartyContactNotFound),
 		errors.Is(err, domain.ErrRoleTypeNotFound),

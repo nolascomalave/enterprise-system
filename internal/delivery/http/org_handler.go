@@ -21,6 +21,8 @@ type OrgStructureUseCase interface {
 	UpdateJob(ctx context.Context, in usecase.UpdateJobInput) (*domain.Job, error)
 
 	CreateDepartment(ctx context.Context, in usecase.CreateDepartmentInput) (*domain.Department, error)
+	GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error)
+	GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error)
 	ListDepartments(ctx context.Context) ([]*domain.Department, error)
 
 	CreateCorporateGroup(ctx context.Context, in usecase.CreateCorporateGroupInput) (*domain.CorporateGroup, error)
@@ -221,6 +223,70 @@ func (h *OrgHandler) CreateDepartment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"data": dto.NewDepartmentResponse(department)})
+}
+
+// GetDepartmentByID godoc
+// @Summary      Get a department by ID
+// @Description  Returns an active department from the authenticated tenant.
+// @Tags         Departments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Department UUID"
+// @Success      200 {object} dto.DepartmentEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /departments/{id} [get]
+func (h *OrgHandler) GetDepartmentByID(c *gin.Context) {
+	departmentID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_department_id", "invalid department id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	department, err := h.uc.GetDepartmentByID(c.Request.Context(), sc.TenantID, departmentID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.DepartmentEnvelope{Data: dto.NewDepartmentResponse(department)})
+}
+
+// GetDepartmentGroups godoc
+// @Summary      List corporate groups assigned to a department
+// @Description  Returns the active corporate groups linked to the department.
+// @Tags         Departments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Department UUID"
+// @Success      200 {object} dto.DepartmentGroupListEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /departments/{id}/groups [get]
+func (h *OrgHandler) GetDepartmentGroups(c *gin.Context) {
+	departmentID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_department_id", "invalid department id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	groups, err := h.uc.GetDepartmentGroups(c.Request.Context(), sc.TenantID, departmentID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.DepartmentGroupListEnvelope{
+		Data: dto.NewDepartmentGroupListResponse(groups),
+	})
 }
 
 // ListDepartments godoc
