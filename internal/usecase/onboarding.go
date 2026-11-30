@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"enterprise-system/internal/auth"
+	"enterprise-system/internal/common/apperror"
 	"enterprise-system/internal/domain"
 	"github.com/google/uuid"
 )
@@ -117,6 +118,9 @@ func (s *RegisterTenantService) RegisterTenant(ctx context.Context, in RegisterT
 	var result *RegisterTenantResult
 	err = s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
 		if err := s.store.CreateSubscription(txCtx, subscription); err != nil {
+			if errors.Is(err, domain.ErrTenantSlugTaken) {
+				return apperror.NewConflict("tenant_slug_taken", "El slug ya está en uso", err)
+			}
 			return fmt.Errorf("create subscription: %w", err)
 		}
 
@@ -181,6 +185,9 @@ func (s *RegisterTenantService) RegisterTenant(ctx context.Context, in RegisterT
 			BackupCodesHash: []string{}, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := s.store.CreateUserCredentials(adminCtx, credentials); err != nil {
+			if errors.Is(err, domain.ErrTenantAdminEmailTaken) {
+				return apperror.NewConflict("tenant_admin_email_taken", "El correo del administrador ya está en uso", err)
+			}
 			return fmt.Errorf("create admin credentials: %w", err)
 		}
 

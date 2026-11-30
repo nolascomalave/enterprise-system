@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"enterprise-system/internal/common/apperror"
 	"enterprise-system/internal/domain"
 	"enterprise-system/internal/usecase"
 	"github.com/gin-gonic/gin"
@@ -79,21 +80,29 @@ func TestRegisterTenantInvalidBody(t *testing.T) {
 }
 
 func TestRegisterTenantDuplicateSlug(t *testing.T) {
-	uc := &fakeOnboardingUseCase{err: domain.ErrTenantSlugTaken}
+	uc := &fakeOnboardingUseCase{err: apperror.NewConflict(
+		"tenant_slug_taken", "El slug ya está en uso", domain.ErrTenantSlugTaken,
+	)}
 	router := onboardingRouter(t, uc)
 
 	recorder := requestWithToken(router, http.MethodPost, "/api/v1/onboarding/register", registerBody(), "")
 
 	assert.Equal(t, http.StatusConflict, recorder.Code)
 	body := decodeBody(t, recorder)
-	assert.Equal(t, "conflict", body["code"])
+	assert.Equal(t, "tenant_slug_taken", body["code"])
+	assert.Equal(t, "El slug ya está en uso", body["error"])
 }
 
 func TestRegisterTenantDuplicateEmail(t *testing.T) {
-	uc := &fakeOnboardingUseCase{err: domain.ErrTenantAdminEmailTaken}
+	uc := &fakeOnboardingUseCase{err: apperror.NewConflict(
+		"tenant_admin_email_taken", "El correo del administrador ya está en uso", domain.ErrTenantAdminEmailTaken,
+	)}
 	router := onboardingRouter(t, uc)
 
 	recorder := requestWithToken(router, http.MethodPost, "/api/v1/onboarding/register", registerBody(), "")
 
 	assert.Equal(t, http.StatusConflict, recorder.Code)
+	body := decodeBody(t, recorder)
+	assert.Equal(t, "tenant_admin_email_taken", body["code"])
+	assert.Equal(t, "El correo del administrador ya está en uso", body["error"])
 }

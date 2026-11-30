@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"enterprise-system/internal/auth"
+	"enterprise-system/internal/common/apperror"
 	"enterprise-system/internal/domain"
 	"enterprise-system/internal/infrastructure/enttenant"
 	"github.com/google/uuid"
@@ -256,6 +257,11 @@ func TestRegisterTenantRollsBackWhenCredentialsFail(t *testing.T) {
 	result, err := service.RegisterTenant(context.Background(), validRegisterInput())
 
 	require.ErrorIs(t, err, domain.ErrTenantAdminEmailTaken)
+	var appErr *apperror.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, apperror.TypeConflict, appErr.Type)
+	assert.Equal(t, "tenant_admin_email_taken", appErr.Code)
+	assert.Equal(t, "El correo del administrador ya está en uso", appErr.Message)
 	assert.Nil(t, result)
 	assert.True(t, uow.rolledBack)
 	assert.False(t, uow.committed)
@@ -290,6 +296,11 @@ func TestRegisterTenantRejectsDuplicateSlug(t *testing.T) {
 	_, err := service.RegisterTenant(context.Background(), validRegisterInput())
 
 	require.ErrorIs(t, err, domain.ErrTenantSlugTaken)
+	var appErr *apperror.AppError
+	require.ErrorAs(t, err, &appErr)
+	assert.Equal(t, apperror.TypeConflict, appErr.Type)
+	assert.Equal(t, "tenant_slug_taken", appErr.Code)
+	assert.Equal(t, "El slug ya está en uso", appErr.Message)
 	assert.True(t, uow.rolledBack)
 	assert.False(t, uow.committed)
 }

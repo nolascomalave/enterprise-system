@@ -51,6 +51,8 @@ func mapError(err error) (int, string, string) {
 			return http.StatusNotFound, fallback(appErr.Code, "not_found"), fallback(appErr.Message, "not found")
 		case apperror.TypeValidation:
 			return http.StatusBadRequest, fallback(appErr.Code, "bad_request"), fallback(appErr.Message, "bad request")
+		case apperror.TypeConflict:
+			return http.StatusConflict, fallback(appErr.Code, "conflict"), fallback(appErr.Message, "conflict")
 		case apperror.TypeUnauthorized:
 			return http.StatusUnauthorized, fallback(appErr.Code, "unauthorized"), fallback(appErr.Message, "unauthorized")
 		default:
