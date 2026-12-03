@@ -2,8 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
-	"io"
 	"net/http"
 
 	"enterprise-system/internal/common/apperror"
@@ -112,8 +110,8 @@ func (h *TenantRelationshipHandler) Initiate(c *gin.Context) {
 		return
 	}
 	var request dto.InitiateRelationshipRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	holdingID, err := uuid.Parse(request.HoldingTenantID)
@@ -191,8 +189,8 @@ func (h *TenantRelationshipHandler) ConsumeToken(c *gin.Context) {
 		return
 	}
 	var request dto.ConsumeInviteTokenRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.ConsumeInviteToken(c.Request.Context(), usecase.ConsumeInviteTokenInput{
@@ -232,8 +230,8 @@ func (h *TenantRelationshipHandler) Reject(c *gin.Context) {
 		return
 	}
 	var request dto.RelationshipReasonRequest
-	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
-		c.Error(badRequestError(err))
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.RejectRelationship(c.Request.Context(), usecase.RejectRelationshipInput{
@@ -274,8 +272,8 @@ func (h *TenantRelationshipHandler) Cancel(c *gin.Context) {
 		return
 	}
 	var request dto.RelationshipReasonRequest
-	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
-		c.Error(badRequestError(err))
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.CancelPendingRelationship(c.Request.Context(), usecase.CancelPendingRelationshipInput{
@@ -315,8 +313,8 @@ func (h *TenantRelationshipHandler) Revoke(c *gin.Context) {
 		return
 	}
 	var request dto.RelationshipReasonRequest
-	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
-		c.Error(badRequestError(err))
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.RevokeApprovedRelationship(c.Request.Context(), usecase.RevokeApprovedRelationshipInput{

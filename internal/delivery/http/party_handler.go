@@ -44,8 +44,8 @@ func NewPartyHandler(uc PartyUseCase) *PartyHandler {
 // @Router       /parties [post]
 func (h *PartyHandler) Create(c *gin.Context) {
 	var request dto.CreatePartyRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -149,8 +149,8 @@ func (h *PartyHandler) Update(c *gin.Context) {
 	}
 
 	var request dto.UpdatePartyRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 

@@ -130,7 +130,7 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginResult, e
 		return err
 	})
 	if err != nil {
-		return nil, s.loginLookupError(err, in.Password)
+		return nil, s.loginLookupError(err, in.Password, in.TenantID, email)
 	}
 	if credentials.PartyID != relation.PartyID {
 		s.manager.DummyVerify(in.Password)
@@ -142,6 +142,8 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginResult, e
 
 	if credentials.MFAEnabled {
 		if err := s.prepareSecondFactor(ctx, in.TenantID, credentials); err != nil {
+			slog.Error("auth login: second factor preparation failed",
+				"tenant_id", in.TenantID, "party_id", credentials.PartyID, "error", err)
 			return nil, err
 		}
 		tempToken, err := s.manager.IssueTempToken(in.TenantID, credentials.PartyID)
@@ -153,6 +155,8 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginResult, e
 
 	result, err := s.issueSession(ctx, credentials, in.Metadata)
 	if err != nil {
+		slog.Error("auth login: issue session failed",
+			"tenant_id", in.TenantID, "party_id", credentials.PartyID, "error", err)
 		return nil, err
 	}
 	return &LoginResult{
@@ -182,7 +186,7 @@ func (s *AuthService) prepareSecondFactor(ctx context.Context, tenantID uuid.UUI
 	}
 }
 
-func (s *AuthService) loginLookupError(err error, password string) error {
+func (s *AuthService) loginLookupError(err error, password string, tenantID uuid.UUID, email string) error {
 	switch {
 	case errors.Is(err, domain.ErrContactMechanismNotFound),
 		errors.Is(err, domain.ErrPartyContactNotFound),
@@ -190,6 +194,8 @@ func (s *AuthService) loginLookupError(err error, password string) error {
 		s.manager.DummyVerify(password)
 		return invalidCredentialsError(auth.ErrInvalidCredentials)
 	default:
+		slog.Error("auth login: credential lookup failed",
+			"tenant_id", tenantID, "email", email, "error", err)
 		return fmt.Errorf("resolve login contact: %w", err)
 	}
 }

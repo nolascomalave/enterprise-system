@@ -44,6 +44,7 @@ type AppError struct {
 	Type    Type
 	Code    string
 	Message string
+	Details map[string]string
 	Err     error
 }
 
@@ -59,6 +60,14 @@ func (e *AppError) Error() string {
 	default:
 		return e.Message + ": " + e.Err.Error()
 	}
+}
+
+// WithDetails attaches field-level validation details for the HTTP response.
+func (e *AppError) WithDetails(details map[string]string) *AppError {
+	if e != nil {
+		e.Details = details
+	}
+	return e
 }
 
 // Unwrap exposes the technical cause so errors.Is/As keep working through an

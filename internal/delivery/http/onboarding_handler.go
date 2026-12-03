@@ -36,8 +36,8 @@ func NewOnboardingHandler(uc OnboardingUseCase) *OnboardingHandler {
 // @Router       /onboarding/register [post]
 func (h *OnboardingHandler) Register(c *gin.Context) {
 	var request dto.RegisterTenantRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 

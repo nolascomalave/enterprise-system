@@ -198,7 +198,9 @@ func TestCreatePartyInvalidBody(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, recorder.Code)
 	body := decodeBody(t, recorder)
-	assert.Equal(t, "bad_request", body["code"])
+	assert.Equal(t, "validation_failed", body["code"])
+	details := body["details"].(map[string]any)
+	assert.Contains(t, details, "party_type")
 }
 
 func TestGetParty(t *testing.T) {

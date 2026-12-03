@@ -49,8 +49,8 @@ func (h *PartyNameHandler) Create(c *gin.Context) {
 		return
 	}
 	var request dto.AddPartyNameRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	result, err := h.uc.Add(c.Request.Context(), usecase.AddPartyNameInput{
@@ -99,8 +99,8 @@ func (h *PartyNameHandler) UpdateValidity(c *gin.Context) {
 		return
 	}
 	var request dto.UpdatePartyNameValidityRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	result, err := h.uc.UpdateValidity(c.Request.Context(), usecase.UpdatePartyNameValidityInput{

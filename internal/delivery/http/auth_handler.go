@@ -49,8 +49,8 @@ func NewAuthHandler(uc AuthUseCase, secureCookie bool, refreshTTL time.Duration)
 // @Router       /auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
 	var request dto.LoginRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	tenantID, err := uuid.Parse(request.TenantID)
@@ -99,8 +99,8 @@ func (h *AuthHandler) Login(c *gin.Context) {
 // @Router       /auth/2fa/verify [post]
 func (h *AuthHandler) Verify2FA(c *gin.Context) {
 	var request dto.Verify2FARequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 

@@ -39,8 +39,8 @@ func NewMergeHandler(uc MergePartiesUseCase) *MergeHandler {
 // @Router       /parties/merge [post]
 func (h *MergeHandler) Merge(c *gin.Context) {
 	var request dto.MergePartiesRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	sourceID, err := parseRequiredUUID(request.SourcePartyID, "source_party_id")

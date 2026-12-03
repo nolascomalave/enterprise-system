@@ -1,7 +1,10 @@
 package usecase
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -669,4 +672,37 @@ func TestLoginWithBackupCode(t *testing.T) {
 	})
 	require.ErrorIs(t, err, auth.ErrInvalidTOTP)
 	assert.Len(t, sessionRepo.created, 1, "the consumed code must not create a second session")
+}
+
+func TestLoginLogsInternalCredentialLookupError(t *testing.T) {
+	manager := authTestManager(t)
+	creds := authTestCredentials(t, manager)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError})))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	service := NewAuthService(
+		manager,
+		&fakeCredentialRepo{credentials: creds},
+		&fakeContactRepo{err: errors.New("db connection refused")},
+		newFakeSessionRepo(),
+		newFakeTxManager(),
+		&fakeBinder{},
+		func() time.Time { return time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC) },
+	)
+
+	_, err := service.Login(context.Background(), LoginInput{
+		TenantID: creds.TenantID,
+		Email:    "user@example.com",
+		Password: "correct horse battery staple",
+	})
+
+	require.Error(t, err)
+	logged := logs.String()
+	t.Logf("captured login log: %s", logged)
+	assert.Contains(t, logged, "auth login: credential lookup failed")
+	assert.Contains(t, logged, "tenant_id="+creds.TenantID.String())
+	assert.Contains(t, logged, "email=user@example.com")
+	assert.Contains(t, logged, "db connection refused")
 }

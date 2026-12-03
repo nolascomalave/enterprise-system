@@ -72,8 +72,8 @@ func (h *OrgHandler) CreateJob(c *gin.Context) {
 		return
 	}
 	var request dto.CreateJobRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	familyID, err := parseRequiredUUID(request.JobFamilyID, "job_family_id")
@@ -149,8 +149,8 @@ func (h *OrgHandler) UpdateJob(c *gin.Context) {
 		return
 	}
 	var request dto.UpdateJobRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	familyID, err := parseRequiredUUID(request.JobFamilyID, "job_family_id")
@@ -199,8 +199,8 @@ func (h *OrgHandler) CreateDepartment(c *gin.Context) {
 		return
 	}
 	var request dto.CreateDepartmentRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	parentID, err := parseOptionalUUID(request.ParentDepartmentID, "parent_department_id")
@@ -338,8 +338,8 @@ func (h *OrgHandler) CreateCorporateGroup(c *gin.Context) {
 		return
 	}
 	var request dto.CreateCorporateGroupRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	group, err := h.uc.CreateCorporateGroup(c.Request.Context(), usecase.CreateCorporateGroupInput{
@@ -403,8 +403,8 @@ func (h *OrgHandler) AssignDepartmentToGroup(c *gin.Context) {
 		return
 	}
 	var request dto.AssignDepartmentToGroupRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	groupID, err := uuid.Parse(strings.TrimSpace(request.CorporateGroupID))
@@ -441,8 +441,8 @@ func (h *OrgHandler) CreateEmployee(c *gin.Context) {
 		return
 	}
 	var request dto.CreateEmployeeRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	partyID, err := parseRequiredUUID(request.PartyID, "party_id")

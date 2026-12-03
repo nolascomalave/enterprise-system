@@ -22,8 +22,9 @@ var (
 )
 
 type APIError struct {
-	Error string `json:"error"`
-	Code  string `json:"code"`
+	Error   string            `json:"error"`
+	Code    string            `json:"code"`
+	Details map[string]string `json:"details,omitempty"`
 }
 
 // ErrorMiddleware maps domain errors to a standard JSON error response.
@@ -39,8 +40,18 @@ func ErrorMiddleware() gin.HandlerFunc {
 
 		err := c.Errors.Last().Err
 		status, code, message := mapError(err)
-		c.AbortWithStatusJSON(status, APIError{Error: message, Code: code})
+		c.AbortWithStatusJSON(status, APIError{
+			Error: message, Code: code, Details: errorDetails(err),
+		})
 	}
+}
+
+func errorDetails(err error) map[string]string {
+	var appErr *apperror.AppError
+	if errors.As(err, &appErr) {
+		return appErr.Details
+	}
+	return nil
 }
 
 func mapError(err error) (int, string, string) {

@@ -107,8 +107,8 @@ func (h *PreferencesHandler) Update(c *gin.Context) {
 		return
 	}
 	var request dto.UpdatePreferencesRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	if err := h.uc.UpdateUserPreferences(c.Request.Context(), sc.TenantID, sc.UserID, appClientID, request.Preferences); err != nil {

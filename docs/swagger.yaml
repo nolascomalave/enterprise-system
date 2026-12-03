@@ -595,6 +595,10 @@ definitions:
       code:
         example: bad_request
         type: string
+      details:
+        additionalProperties:
+          type: string
+        type: object
       error:
         example: invalid request
         type: string

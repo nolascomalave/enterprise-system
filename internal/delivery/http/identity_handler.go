@@ -52,8 +52,8 @@ func (h *IdentityHandler) AddNationality(c *gin.Context) {
 		return
 	}
 	var request dto.AddPartyNationalityRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	nationality, err := h.uc.AddNationality(c.Request.Context(), usecase.AddPartyNationalityInput{
@@ -96,8 +96,8 @@ func (h *IdentityHandler) AddIdentityDocument(c *gin.Context) {
 		return
 	}
 	var request dto.AddPartyIdentityDocumentRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	var jurisdictionID *uuid.UUID

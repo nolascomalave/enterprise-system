@@ -4267,6 +4267,12 @@ const docTemplate = `{
                     "type": "string",
                     "example": "bad_request"
                 },
+                "details": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "error": {
                     "type": "string",
                     "example": "invalid request"

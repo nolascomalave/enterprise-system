@@ -45,8 +45,8 @@ func (h *AccountHandler) ChangePassword(c *gin.Context) {
 	}
 
 	var request dto.ChangePasswordRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -76,8 +76,8 @@ func (h *AccountHandler) ChangePassword(c *gin.Context) {
 // @Router       /auth/forgot-password [post]
 func (h *AccountHandler) ForgotPassword(c *gin.Context) {
 	var request dto.ForgotPasswordRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	tenantID, err := uuid.Parse(request.TenantID)
@@ -112,8 +112,8 @@ func (h *AccountHandler) ForgotPassword(c *gin.Context) {
 // @Router       /auth/reset-password [post]
 func (h *AccountHandler) ResetPassword(c *gin.Context) {
 	var request dto.ResetPasswordRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 

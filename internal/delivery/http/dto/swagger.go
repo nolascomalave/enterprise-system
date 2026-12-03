@@ -4,8 +4,9 @@ package dto
 // {"data": ...} response shape without exposing domain entities.
 
 type ErrorResponse struct {
-	Error string `json:"error" example:"invalid request"`
-	Code  string `json:"code" example:"bad_request"`
+	Error   string            `json:"error" example:"invalid request"`
+	Code    string            `json:"code" example:"bad_request"`
+	Details map[string]string `json:"details,omitempty"`
 }
 
 type AuthEnvelope struct {
