@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"enterprise-system/ent/party"
 	"enterprise-system/ent/partycontactmechanism"
 	"enterprise-system/ent/partycontactmechanismvalidity"
 	"enterprise-system/ent/subscription"
@@ -142,6 +143,11 @@ func (_c *PartyContactMechanismValidityCreate) SetPartyContactMechanism(v *Party
 	return _c.SetPartyContactMechanismID(v.ID)
 }
 
+// SetParty sets the "party" edge to the Party entity.
+func (_c *PartyContactMechanismValidityCreate) SetParty(v *Party) *PartyContactMechanismValidityCreate {
+	return _c.SetPartyID(v.ID)
+}
+
 // Mutation returns the PartyContactMechanismValidityMutation object of the builder.
 func (_c *PartyContactMechanismValidityCreate) Mutation() *PartyContactMechanismValidityMutation {
 	return _c.mutation
@@ -229,6 +235,9 @@ func (_c *PartyContactMechanismValidityCreate) check() error {
 	if len(_c.mutation.PartyContactMechanismIDs()) == 0 {
 		return &ValidationError{Name: "party_contact_mechanism", err: errors.New(`ent: missing required edge "PartyContactMechanismValidity.party_contact_mechanism"`)}
 	}
+	if len(_c.mutation.PartyIDs()) == 0 {
+		return &ValidationError{Name: "party", err: errors.New(`ent: missing required edge "PartyContactMechanismValidity.party"`)}
+	}
 	return nil
 }
 
@@ -265,10 +274,6 @@ func (_c *PartyContactMechanismValidityCreate) createSpec() (*PartyContactMechan
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = &id
-	}
-	if value, ok := _c.mutation.PartyID(); ok {
-		_spec.SetField(partycontactmechanismvalidity.FieldPartyID, field.TypeUUID, value)
-		_node.PartyID = value
 	}
 	if value, ok := _c.mutation.ContactMechanismID(); ok {
 		_spec.SetField(partycontactmechanismvalidity.FieldContactMechanismID, field.TypeUUID, value)
@@ -332,6 +337,24 @@ func (_c *PartyContactMechanismValidityCreate) createSpec() (*PartyContactMechan
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.PartyContactMechanismID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PartyIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   partycontactmechanismvalidity.PartyTable,
+			Columns: []string{partycontactmechanismvalidity.PartyColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(party.FieldID, field.TypeUUID),
+			},
+		}
+		edge.Schema = _c.schemaConfig.PartyContactMechanismValidity
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.PartyID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

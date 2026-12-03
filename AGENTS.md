@@ -74,3 +74,10 @@
 - La tabla `subscriptions` vive en el esquema `global` y representa a los Tenants.
 - Un empleado que trabaja en dos tenants diferentes tendrá dos filas separadas en `parties`, una por cada `tenant_id`.
 <!-- END:database-guardrails -->
+
+## Validación de Formularios
+- Todos los formularios DEBEN usar `Form` con un `GlobalKey<FormState>` persistido en el `State`.
+- Usa la clase `Validators` en `core/utils/validators.dart` para las validaciones comunes.
+- En el botón de submit, SIEMPRE llama a `_formKey.currentState!.validate()` antes de hacer la petición.
+- Si el backend devuelve un `400` con `details`, mapea los errores a los `TextFormField` correspondientes.
+- NUNCA envíes una petición si hay errores de validación locales.

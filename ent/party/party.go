@@ -203,7 +203,7 @@ const (
 	// It exists in this package in order to avoid circular dependency with the "partycontactmechanismvalidity" package.
 	PartyContactMechanismValiditiesInverseTable = "party_contact_mechanism_validities"
 	// PartyContactMechanismValiditiesColumn is the table column denoting the party_contact_mechanism_validities relation/edge.
-	PartyContactMechanismValiditiesColumn = "party_party_contact_mechanism_validities"
+	PartyContactMechanismValiditiesColumn = "party_id"
 	// MergedPartiesTable is the table that holds the merged_parties relation/edge.
 	MergedPartiesTable = "parties"
 	// MergedPartiesColumn is the table column denoting the merged_parties relation/edge.

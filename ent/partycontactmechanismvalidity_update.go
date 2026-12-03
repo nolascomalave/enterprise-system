@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"enterprise-system/ent/internal"
+	"enterprise-system/ent/party"
 	"enterprise-system/ent/partycontactmechanism"
 	"enterprise-system/ent/partycontactmechanismvalidity"
 	"enterprise-system/ent/predicate"
@@ -166,6 +167,11 @@ func (_u *PartyContactMechanismValidityUpdate) SetPartyContactMechanism(v *Party
 	return _u.SetPartyContactMechanismID(v.ID)
 }
 
+// SetParty sets the "party" edge to the Party entity.
+func (_u *PartyContactMechanismValidityUpdate) SetParty(v *Party) *PartyContactMechanismValidityUpdate {
+	return _u.SetPartyID(v.ID)
+}
+
 // Mutation returns the PartyContactMechanismValidityMutation object of the builder.
 func (_u *PartyContactMechanismValidityUpdate) Mutation() *PartyContactMechanismValidityMutation {
 	return _u.mutation
@@ -180,6 +186,12 @@ func (_u *PartyContactMechanismValidityUpdate) ClearTenant() *PartyContactMechan
 // ClearPartyContactMechanism clears the "party_contact_mechanism" edge to the PartyContactMechanism entity.
 func (_u *PartyContactMechanismValidityUpdate) ClearPartyContactMechanism() *PartyContactMechanismValidityUpdate {
 	_u.mutation.ClearPartyContactMechanism()
+	return _u
+}
+
+// ClearParty clears the "party" edge to the Party entity.
+func (_u *PartyContactMechanismValidityUpdate) ClearParty() *PartyContactMechanismValidityUpdate {
+	_u.mutation.ClearParty()
 	return _u
 }
 
@@ -232,6 +244,9 @@ func (_u *PartyContactMechanismValidityUpdate) check() error {
 	if _u.mutation.PartyContactMechanismCleared() && len(_u.mutation.PartyContactMechanismIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "PartyContactMechanismValidity.party_contact_mechanism"`)
 	}
+	if _u.mutation.PartyCleared() && len(_u.mutation.PartyIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "PartyContactMechanismValidity.party"`)
+	}
 	return nil
 }
 
@@ -246,9 +261,6 @@ func (_u *PartyContactMechanismValidityUpdate) sqlSave(ctx context.Context) (_no
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.PartyID(); ok {
-		_spec.SetField(partycontactmechanismvalidity.FieldPartyID, field.TypeUUID, value)
 	}
 	if value, ok := _u.mutation.ContactMechanismID(); ok {
 		_spec.SetField(partycontactmechanismvalidity.FieldContactMechanismID, field.TypeUUID, value)
@@ -325,6 +337,37 @@ func (_u *PartyContactMechanismValidityUpdate) sqlSave(ctx context.Context) (_no
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(partycontactmechanism.FieldID, field.TypeUUID),
+			},
+		}
+		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PartyCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   partycontactmechanismvalidity.PartyTable,
+			Columns: []string{partycontactmechanismvalidity.PartyColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(party.FieldID, field.TypeUUID),
+			},
+		}
+		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PartyIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   partycontactmechanismvalidity.PartyTable,
+			Columns: []string{partycontactmechanismvalidity.PartyColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(party.FieldID, field.TypeUUID),
 			},
 		}
 		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity
@@ -489,6 +532,11 @@ func (_u *PartyContactMechanismValidityUpdateOne) SetPartyContactMechanism(v *Pa
 	return _u.SetPartyContactMechanismID(v.ID)
 }
 
+// SetParty sets the "party" edge to the Party entity.
+func (_u *PartyContactMechanismValidityUpdateOne) SetParty(v *Party) *PartyContactMechanismValidityUpdateOne {
+	return _u.SetPartyID(v.ID)
+}
+
 // Mutation returns the PartyContactMechanismValidityMutation object of the builder.
 func (_u *PartyContactMechanismValidityUpdateOne) Mutation() *PartyContactMechanismValidityMutation {
 	return _u.mutation
@@ -503,6 +551,12 @@ func (_u *PartyContactMechanismValidityUpdateOne) ClearTenant() *PartyContactMec
 // ClearPartyContactMechanism clears the "party_contact_mechanism" edge to the PartyContactMechanism entity.
 func (_u *PartyContactMechanismValidityUpdateOne) ClearPartyContactMechanism() *PartyContactMechanismValidityUpdateOne {
 	_u.mutation.ClearPartyContactMechanism()
+	return _u
+}
+
+// ClearParty clears the "party" edge to the Party entity.
+func (_u *PartyContactMechanismValidityUpdateOne) ClearParty() *PartyContactMechanismValidityUpdateOne {
+	_u.mutation.ClearParty()
 	return _u
 }
 
@@ -568,6 +622,9 @@ func (_u *PartyContactMechanismValidityUpdateOne) check() error {
 	if _u.mutation.PartyContactMechanismCleared() && len(_u.mutation.PartyContactMechanismIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "PartyContactMechanismValidity.party_contact_mechanism"`)
 	}
+	if _u.mutation.PartyCleared() && len(_u.mutation.PartyIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "PartyContactMechanismValidity.party"`)
+	}
 	return nil
 }
 
@@ -599,9 +656,6 @@ func (_u *PartyContactMechanismValidityUpdateOne) sqlSave(ctx context.Context) (
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.PartyID(); ok {
-		_spec.SetField(partycontactmechanismvalidity.FieldPartyID, field.TypeUUID, value)
 	}
 	if value, ok := _u.mutation.ContactMechanismID(); ok {
 		_spec.SetField(partycontactmechanismvalidity.FieldContactMechanismID, field.TypeUUID, value)
@@ -678,6 +732,37 @@ func (_u *PartyContactMechanismValidityUpdateOne) sqlSave(ctx context.Context) (
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(partycontactmechanism.FieldID, field.TypeUUID),
+			},
+		}
+		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PartyCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   partycontactmechanismvalidity.PartyTable,
+			Columns: []string{partycontactmechanismvalidity.PartyColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(party.FieldID, field.TypeUUID),
+			},
+		}
+		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PartyIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   partycontactmechanismvalidity.PartyTable,
+			Columns: []string{partycontactmechanismvalidity.PartyColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(party.FieldID, field.TypeUUID),
 			},
 		}
 		edge.Schema = _u.schemaConfig.PartyContactMechanismValidity

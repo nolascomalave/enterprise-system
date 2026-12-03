@@ -142,3 +142,38 @@ func TestNotificationStreamFiltersTargetedEvents(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), `"mine"`)
 	assert.NotContains(t, recorder.Body.String(), `"theirs"`)
 }
+
+func TestNotificationStreamReturnsCORSHeaders(t *testing.T) {
+	tenantID, userID := uuid.New(), uuid.New()
+	messages := make(chan []byte, 1)
+	stream := &fakeNotificationStream{messages: messages}
+	manager := testAuthManager(t)
+	router := NewRouter(Dependencies{
+		NotificationUseCase: &fakeNotificationUseCase{},
+		NotificationStream:  stream,
+		TokenManager:        manager,
+		AllowedOrigins:      []string{"https://flutter.example"},
+	})
+	token := accessToken(t, manager, tenantID, userID, uuid.New())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(30*time.Millisecond, cancel)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/notifications/stream", nil).WithContext(ctx)
+	req.Header.Set("Origin", "https://flutter.example")
+	req.Header.Set("Authorization", "Bearer "+token)
+	recorder := httptest.NewRecorder()
+	messages <- []byte(`{"user_id":null,"title":"hello"}`)
+
+	router.ServeHTTP(recorder, req)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, "https://flutter.example", recorder.Header().Get("Access-Control-Allow-Origin"))
+	assert.Equal(t, "true", recorder.Header().Get("Access-Control-Allow-Credentials"))
+	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Authorization")
+	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "X-App-Client-ID")
+	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Last-Event-ID")
+	assert.Contains(t, recorder.Header().Get("Cache-Control"), "no-transform")
+	assert.Equal(t, "text/event-stream", recorder.Header().Get("Content-Type"))
+	assert.Empty(t, recorder.Header().Get("Content-Encoding"), "SSE must not be gzip-compressed")
+	assert.Contains(t, recorder.Body.String(), "data:")
+}

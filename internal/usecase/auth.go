@@ -378,6 +378,9 @@ func (s *AuthService) blockSession(ctx context.Context, sessionID uuid.UUID) {
 }
 
 func (s *AuthService) issueSession(ctx context.Context, credentials *auth.Credentials, metadata map[string]any) (*LoginResult, error) {
+	if metadata == nil {
+		metadata = map[string]any{}
+	}
 	sessionID, err := uuid.NewV7()
 	if err != nil {
 		return nil, fmt.Errorf("generate session id: %w", err)

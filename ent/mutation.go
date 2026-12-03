@@ -34590,7 +34590,6 @@ type PartyContactMechanismValidityMutation struct {
 	op                             Op
 	typ                            string
 	id                             *uuid.UUID
-	party_id                       *uuid.UUID
 	contact_mechanism_id           *uuid.UUID
 	contact_type                   *partycontactmechanismvalidity.ContactType
 	is_primary                     *bool
@@ -34603,6 +34602,8 @@ type PartyContactMechanismValidityMutation struct {
 	clearedtenant                  bool
 	party_contact_mechanism        *uuid.UUID
 	clearedparty_contact_mechanism bool
+	party                          *uuid.UUID
+	clearedparty                   bool
 	done                           bool
 	oldValue                       func(context.Context) (*PartyContactMechanismValidity, error)
 	predicates                     []predicate.PartyContactMechanismValidity
@@ -34786,12 +34787,12 @@ func (m *PartyContactMechanismValidityMutation) ResetPartyContactMechanismID() {
 
 // SetPartyID sets the "party_id" field.
 func (m *PartyContactMechanismValidityMutation) SetPartyID(u uuid.UUID) {
-	m.party_id = &u
+	m.party = &u
 }
 
 // PartyID returns the value of the "party_id" field in the mutation.
 func (m *PartyContactMechanismValidityMutation) PartyID() (r uuid.UUID, exists bool) {
-	v := m.party_id
+	v := m.party
 	if v == nil {
 		return
 	}
@@ -34817,7 +34818,7 @@ func (m *PartyContactMechanismValidityMutation) OldPartyID(ctx context.Context) 
 
 // ResetPartyID resets all changes to the "party_id" field.
 func (m *PartyContactMechanismValidityMutation) ResetPartyID() {
-	m.party_id = nil
+	m.party = nil
 }
 
 // SetContactMechanismID sets the "contact_mechanism_id" field.
@@ -35139,6 +35140,33 @@ func (m *PartyContactMechanismValidityMutation) ResetPartyContactMechanism() {
 	m.clearedparty_contact_mechanism = false
 }
 
+// ClearParty clears the "party" edge to the Party entity.
+func (m *PartyContactMechanismValidityMutation) ClearParty() {
+	m.clearedparty = true
+	m.clearedFields[partycontactmechanismvalidity.FieldPartyID] = struct{}{}
+}
+
+// PartyCleared reports if the "party" edge to the Party entity was cleared.
+func (m *PartyContactMechanismValidityMutation) PartyCleared() bool {
+	return m.clearedparty
+}
+
+// PartyIDs returns the "party" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PartyID instead. It exists only for internal usage by the builders.
+func (m *PartyContactMechanismValidityMutation) PartyIDs() (ids []uuid.UUID) {
+	if id := m.party; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetParty resets all changes to the "party" edge.
+func (m *PartyContactMechanismValidityMutation) ResetParty() {
+	m.party = nil
+	m.clearedparty = false
+}
+
 // Where appends a list predicates to the PartyContactMechanismValidityMutation builder.
 func (m *PartyContactMechanismValidityMutation) Where(ps ...predicate.PartyContactMechanismValidity) {
 	m.predicates = append(m.predicates, ps...)
@@ -35180,7 +35208,7 @@ func (m *PartyContactMechanismValidityMutation) Fields() []string {
 	if m.party_contact_mechanism != nil {
 		fields = append(fields, partycontactmechanismvalidity.FieldPartyContactMechanismID)
 	}
-	if m.party_id != nil {
+	if m.party != nil {
 		fields = append(fields, partycontactmechanismvalidity.FieldPartyID)
 	}
 	if m.contact_mechanism_id != nil {
@@ -35434,12 +35462,15 @@ func (m *PartyContactMechanismValidityMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PartyContactMechanismValidityMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.tenant != nil {
 		edges = append(edges, partycontactmechanismvalidity.EdgeTenant)
 	}
 	if m.party_contact_mechanism != nil {
 		edges = append(edges, partycontactmechanismvalidity.EdgePartyContactMechanism)
+	}
+	if m.party != nil {
+		edges = append(edges, partycontactmechanismvalidity.EdgeParty)
 	}
 	return edges
 }
@@ -35456,13 +35487,17 @@ func (m *PartyContactMechanismValidityMutation) AddedIDs(name string) []ent.Valu
 		if id := m.party_contact_mechanism; id != nil {
 			return []ent.Value{*id}
 		}
+	case partycontactmechanismvalidity.EdgeParty:
+		if id := m.party; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PartyContactMechanismValidityMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	return edges
 }
 
@@ -35474,12 +35509,15 @@ func (m *PartyContactMechanismValidityMutation) RemovedIDs(name string) []ent.Va
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PartyContactMechanismValidityMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedtenant {
 		edges = append(edges, partycontactmechanismvalidity.EdgeTenant)
 	}
 	if m.clearedparty_contact_mechanism {
 		edges = append(edges, partycontactmechanismvalidity.EdgePartyContactMechanism)
+	}
+	if m.clearedparty {
+		edges = append(edges, partycontactmechanismvalidity.EdgeParty)
 	}
 	return edges
 }
@@ -35492,6 +35530,8 @@ func (m *PartyContactMechanismValidityMutation) EdgeCleared(name string) bool {
 		return m.clearedtenant
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		return m.clearedparty_contact_mechanism
+	case partycontactmechanismvalidity.EdgeParty:
+		return m.clearedparty
 	}
 	return false
 }
@@ -35506,6 +35546,9 @@ func (m *PartyContactMechanismValidityMutation) ClearEdge(name string) error {
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		m.ClearPartyContactMechanism()
 		return nil
+	case partycontactmechanismvalidity.EdgeParty:
+		m.ClearParty()
+		return nil
 	}
 	return fmt.Errorf("unknown PartyContactMechanismValidity unique edge %s", name)
 }
@@ -35519,6 +35562,9 @@ func (m *PartyContactMechanismValidityMutation) ResetEdge(name string) error {
 		return nil
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		m.ResetPartyContactMechanism()
+		return nil
+	case partycontactmechanismvalidity.EdgeParty:
+		m.ResetParty()
 		return nil
 	}
 	return fmt.Errorf("unknown PartyContactMechanismValidity edge %s", name)

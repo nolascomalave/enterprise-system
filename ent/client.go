@@ -8258,6 +8258,25 @@ func (c *PartyContactMechanismValidityClient) QueryPartyContactMechanism(_m *Par
 	return query
 }
 
+// QueryParty queries the party edge of a PartyContactMechanismValidity.
+func (c *PartyContactMechanismValidityClient) QueryParty(_m *PartyContactMechanismValidity) *PartyQuery {
+	query := (&PartyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(partycontactmechanismvalidity.Table, partycontactmechanismvalidity.FieldID, id),
+			sqlgraph.To(party.Table, party.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, partycontactmechanismvalidity.PartyTable, partycontactmechanismvalidity.PartyColumn),
+		)
+		schemaConfig := _m.schemaConfig
+		step.To.Schema = schemaConfig.Party
+		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *PartyContactMechanismValidityClient) Hooks() []Hook {
 	return c.hooks.PartyContactMechanismValidity

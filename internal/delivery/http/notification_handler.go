@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"enterprise-system/internal/common/apperror"
@@ -73,8 +74,9 @@ func (h *NotificationHandler) Stream(c *gin.Context) {
 	}
 	defer closeStream()
 
+	applySSECORS(c)
 	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
+	c.Header("Cache-Control", "no-cache, no-transform")
 	c.Header("Connection", "keep-alive")
 	c.Header("X-Accel-Buffering", "no")
 	if _, err := fmt.Fprint(c.Writer, ": connected\n\n"); err != nil {
@@ -107,6 +109,23 @@ func (h *NotificationHandler) Stream(c *gin.Context) {
 			c.Writer.Flush()
 		}
 	}
+}
+
+// applySSECORS re-applies the validated origin CORS headers immediately
+// before the stream starts. Some proxies/frameworks rewrite headers on the
+// first flush, so this is a belt-and-suspenders measure for SSE.
+func applySSECORS(c *gin.Context) {
+	origin := strings.TrimSpace(CORSAllowedOrigin(c))
+	if origin == "" {
+		return
+	}
+	c.Header("Access-Control-Allow-Origin", origin)
+	if origin != "*" {
+		c.Header("Access-Control-Allow-Credentials", "true")
+	}
+	c.Header("Access-Control-Allow-Headers", corsAllowHeaders)
+	c.Header("Access-Control-Expose-Headers", "Retry-After")
+	c.Writer.Header().Add("Vary", "Origin")
 }
 
 func notificationVisibleTo(payload []byte, userID uuid.UUID) bool {
