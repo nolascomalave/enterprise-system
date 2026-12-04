@@ -21,12 +21,13 @@ import (
 var errPreferencesRollback = errors.New("rollback test transaction")
 
 type preferencesFixture struct {
-	tenantID uuid.UUID
-	partyA   uuid.UUID
-	partyB   uuid.UUID
-	credsA   uuid.UUID
-	credsB   uuid.UUID
-	appID    uuid.UUID
+	tenantID      uuid.UUID
+	partyA        uuid.UUID
+	partyB        uuid.UUID
+	credsA        uuid.UUID
+	credsB        uuid.UUID
+	appID         uuid.UUID
+	platformAppID uuid.UUID
 }
 
 func openRepositoryIntegrationClient(t *testing.T) (*ent.Client, *transaction.Manager) {
@@ -43,12 +44,13 @@ func openRepositoryIntegrationClient(t *testing.T) (*ent.Client, *transaction.Ma
 
 func newPreferencesFixture() *preferencesFixture {
 	return &preferencesFixture{
-		tenantID: uuid.New(),
-		partyA:   uuid.New(),
-		partyB:   uuid.New(),
-		credsA:   uuid.New(),
-		credsB:   uuid.New(),
-		appID:    uuid.New(),
+		tenantID:      uuid.New(),
+		partyA:        uuid.New(),
+		partyB:        uuid.New(),
+		credsA:        uuid.New(),
+		credsB:        uuid.New(),
+		appID:         uuid.New(),
+		platformAppID: uuid.New(),
 	}
 }
 
@@ -95,9 +97,14 @@ func insertPreferencesFixture(ctx context.Context, tx *ent.Tx, fx *preferencesFi
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO global.client_applications
-			(id, tenant_id, name, client_id, client_secret_hash, scopes)
-		VALUES ($1, $2, 'Preferences App', $3, 'secret', ARRAY['preferences:read','preferences:write'])`,
-		fx.appID, fx.tenantID, "pref-app-"+fx.appID.String()); err != nil {
+			(id, tenant_id, name, client_id, client_secret_hash, scopes, client_type, application_scope)
+		VALUES
+			($1, $2, 'Preferences App', $3, 'secret',
+			 ARRAY['preferences:read','preferences:write'], 'THIRD_PARTY', 'TENANT_SPECIFIC'),
+			($4, NULL, 'Platform Preferences App', $5, 'secret',
+			 ARRAY['app:identify'], 'FIRST_PARTY', 'PLATFORM')`,
+		fx.appID, fx.tenantID, "pref-app-"+fx.appID.String(),
+		fx.platformAppID, "platform-app-"+fx.platformAppID.String()); err != nil {
 		return err
 	}
 	return nil
@@ -199,6 +206,76 @@ func TestUserPreferencesRLSIsolatesUsers(t *testing.T) {
 			return err
 		})
 		require.Error(t, subErr)
+		return errPreferencesRollback
+	})
+	require.ErrorIs(t, err, errPreferencesRollback)
+}
+
+func TestUserPreferencesAllowsPlatformAppAcrossTenants(t *testing.T) {
+	client, manager := openRepositoryIntegrationClient(t)
+	repo := repository.NewUserPreferencesRepository(client)
+	now := time.Now().UTC()
+	fxA, fxB := newPreferencesFixture(), newPreferencesFixture()
+
+	ctxA := enttenant.WithSessionContext(context.Background(), enttenant.SessionContext{
+		TenantID: fxA.tenantID, UserID: fxA.partyA,
+	})
+
+	err := manager.WithinTransaction(ctxA, func(ctx context.Context) error {
+		tx, ok := transaction.TxFromContext(ctx)
+		require.True(t, ok)
+		require.NoError(t, insertPreferencesFixture(ctx, tx, fxA))
+
+		// A PLATFORM app (tenant_id NULL) must be accepted for the tenant.
+		require.NoError(t, repo.Upsert(ctx, &domain.UserPreferences{
+			TenantID: fxA.tenantID, UserID: fxA.partyA,
+			ClientApplicationID: fxA.platformAppID,
+			Preferences:         map[string]any{"theme": "dark"},
+			CreatedAt:           now, UpdatedAt: now,
+		}))
+
+		// A tenant-specific app from another tenant must still be rejected.
+		otherTenantID, otherAppID := uuid.New(), uuid.New()
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO global.subscriptions (id, name, slug, status)
+			VALUES ($1, 'Other Preferences Tenant', $2, 'ACTIVE')`,
+			otherTenantID, "pref-other-"+otherTenantID.String())
+		require.NoError(t, err)
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO global.client_applications
+				(id, tenant_id, name, client_id, client_secret_hash, scopes, client_type, application_scope)
+			VALUES ($1, $2, 'Other Tenant App', $3, 'secret',
+				ARRAY['preferences:read'], 'THIRD_PARTY', 'TENANT_SPECIFIC')`,
+			otherAppID, otherTenantID, "other-app-"+otherAppID.String())
+		require.NoError(t, err)
+
+		subErr := manager.WithinSavepoint(ctx, func(ctx context.Context) error {
+			return repo.Upsert(ctx, &domain.UserPreferences{
+				TenantID: fxA.tenantID, UserID: fxA.partyA,
+				ClientApplicationID: otherAppID,
+				Preferences:         map[string]any{"theme": "light"},
+				CreatedAt:           now, UpdatedAt: now,
+			})
+		})
+		require.Error(t, subErr, "a tenant-specific app from another tenant must be rejected")
+		return errPreferencesRollback
+	})
+	require.ErrorIs(t, err, errPreferencesRollback)
+
+	// The same PLATFORM app must also be accepted for a second tenant.
+	ctxB := enttenant.WithSessionContext(context.Background(), enttenant.SessionContext{
+		TenantID: fxB.tenantID, UserID: fxB.partyA,
+	})
+	err = manager.WithinTransaction(ctxB, func(ctx context.Context) error {
+		tx, ok := transaction.TxFromContext(ctx)
+		require.True(t, ok)
+		require.NoError(t, insertPreferencesFixture(ctx, tx, fxB))
+		require.NoError(t, repo.Upsert(ctx, &domain.UserPreferences{
+			TenantID: fxB.tenantID, UserID: fxB.partyA,
+			ClientApplicationID: fxB.platformAppID,
+			Preferences:         map[string]any{"locale": "en"},
+			CreatedAt:           now, UpdatedAt: now,
+		}))
 		return errPreferencesRollback
 	})
 	require.ErrorIs(t, err, errPreferencesRollback)
