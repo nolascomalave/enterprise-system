@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"testing"
 	"time"
 
@@ -607,6 +608,12 @@ type fakeNotificationSender struct {
 	err   error
 }
 
+type fakeTenantBinder struct{}
+
+func (fakeTenantBinder) BindTenant(ctx context.Context, tenantID, userID, sessionID uuid.UUID) context.Context {
+	return ctx
+}
+
 type notificationCall struct {
 	tenantID uuid.UUID
 	userID   uuid.UUID
@@ -631,6 +638,7 @@ func TestStartPendingRelationshipNotifiesHolding(t *testing.T) {
 	service, repo, _ := tenantRelationshipService(t)
 	notifier := &fakeNotificationSender{}
 	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
 	holding, subsidiary := uuid.New(), uuid.New()
 	repo.active[holding] = true
 	repo.active[subsidiary] = true
@@ -645,6 +653,25 @@ func TestStartPendingRelationshipNotifiesHolding(t *testing.T) {
 	assert.Equal(t, relationship.ID, notifier.calls[0].resource.ID)
 }
 
+func TestStartPendingRelationshipSucceedsWhenNotificationFails(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	notifier := &fakeNotificationSender{err: errors.New("notification store unavailable")}
+	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+
+	relationship, err := service.StartPendingRelationship(context.Background(), StartPendingRelationshipInput{
+		HoldingTenantID: holding, SubsidiaryTenantID: subsidiary,
+		RelationshipType: domain.RelationshipTypeSubsidiaryOf,
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, relationship)
+	require.Len(t, notifier.calls, 1)
+}
+
 func TestEmitInviteTokenNotifiesSubsidiary(t *testing.T) {
 	service, repo, _ := tenantRelationshipService(t)
 	holding, subsidiary := uuid.New(), uuid.New()
@@ -653,6 +680,7 @@ func TestEmitInviteTokenNotifiesSubsidiary(t *testing.T) {
 	relationship := startPending(t, service, holding, subsidiary)
 	notifier := &fakeNotificationSender{}
 	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
 
 	result, err := service.EmitInviteToken(context.Background(), EmitInviteTokenInput{
 		RelationshipID: relationship.ID, HoldingID: holding,

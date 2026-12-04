@@ -172,6 +172,7 @@ func TestNotificationStreamReturnsCORSHeaders(t *testing.T) {
 	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Authorization")
 	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "X-App-Client-ID")
 	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Last-Event-ID")
+	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Cache-Control")
 	assert.Contains(t, recorder.Header().Get("Cache-Control"), "no-transform")
 	assert.Equal(t, "text/event-stream", recorder.Header().Get("Content-Type"))
 	assert.Empty(t, recorder.Header().Get("Content-Encoding"), "SSE must not be gzip-compressed")

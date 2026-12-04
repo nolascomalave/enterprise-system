@@ -169,6 +169,7 @@ func (s *TenantProvisioningStore) FindOrCreateContactMechanism(ctx context.Conte
 			SetID(contact.ID).
 			SetType(contactmechanism.Type(contact.Type)).
 			SetValue(contact.Value).
+			SetCanReceiveSecurityCode(contact.CanReceiveSecurityCode).
 			OnConflictColumns(contactmechanism.FieldType, contactmechanism.FieldValue).
 			DoNothing().
 			Exec(ctx)
@@ -181,7 +182,19 @@ func (s *TenantProvisioningStore) FindOrCreateContactMechanism(ctx context.Conte
 		if err != nil {
 			return repoError(err)
 		}
-		result = &domain.ContactMechanism{ID: row.ID, Type: domain.ContactType(row.Type), Value: row.Value}
+		// Self-heal rows created before the security-code flag was populated.
+		if row.CanReceiveSecurityCode != contact.CanReceiveSecurityCode {
+			row, err = client.ContactMechanism.UpdateOneID(row.ID).
+				SetCanReceiveSecurityCode(contact.CanReceiveSecurityCode).
+				Save(ctx)
+			if err != nil {
+				return repoError(err)
+			}
+		}
+		result = &domain.ContactMechanism{
+			ID: row.ID, Type: domain.ContactType(row.Type), Value: row.Value,
+			CanReceiveSecurityCode: row.CanReceiveSecurityCode,
+		}
 		return nil
 	})
 	if err != nil {

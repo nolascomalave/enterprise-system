@@ -9,7 +9,7 @@ import (
 
 const (
 	corsAllowMethods = "GET, POST, PUT, DELETE, PATCH, OPTIONS"
-	corsAllowHeaders = "Authorization, Content-Type, Accept, Origin, X-Requested-With, X-App-Client-ID, Last-Event-ID"
+	corsAllowHeaders = "Authorization, Content-Type, Accept, Origin, X-Requested-With, X-App-Client-ID, Last-Event-ID, Cache-Control"
 	corsOriginKey    = "cors_allowed_origin"
 )
 

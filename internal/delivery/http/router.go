@@ -172,6 +172,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		protected.POST("/parties/merge", mergeHandler.Merge)
 		protected.POST("/jobs", orgHandler.CreateJob)
 		protected.GET("/jobs", orgHandler.ListJobs)
+		protected.GET("/job-families", orgHandler.ListJobFamilies)
 		protected.PUT("/jobs/:id", orgHandler.UpdateJob)
 		protected.POST("/departments", orgHandler.CreateDepartment)
 		protected.GET("/departments", orgHandler.ListDepartments)

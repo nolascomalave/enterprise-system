@@ -15,6 +15,7 @@ var rbacRouteFunctions = map[string]string{
 	"POST /api/v1/parties/:id/identity-documents":     "identity:write",
 
 	"GET /api/v1/jobs":                       "org:read",
+	"GET /api/v1/job-families":               "org:read",
 	"POST /api/v1/jobs":                      "org:write",
 	"PUT /api/v1/jobs/:id":                   "org:write",
 	"GET /api/v1/departments":                "org:read",

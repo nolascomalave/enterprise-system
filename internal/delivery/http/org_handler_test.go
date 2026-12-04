@@ -18,6 +18,7 @@ import (
 type fakeOrgUseCase struct {
 	job              *domain.Job
 	jobs             []*domain.Job
+	jobFamilies      []*domain.JobFamily
 	department       *domain.Department
 	departments      []*domain.Department
 	departmentGroups []*domain.CorporateGroup
@@ -52,6 +53,12 @@ func (f *fakeOrgUseCase) ListJobs(ctx context.Context) ([]*domain.Job, error) {
 		return nil, f.err
 	}
 	return f.jobs, nil
+}
+func (f *fakeOrgUseCase) ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.jobFamilies, nil
 }
 func (f *fakeOrgUseCase) UpdateJob(ctx context.Context, in usecase.UpdateJobInput) (*domain.Job, error) {
 	f.updateJob = in
@@ -172,6 +179,22 @@ func TestListJobs(t *testing.T) {
 	data := decodeBody(t, recorder)["data"].([]any)
 	require.Len(t, data, 1)
 	assert.Equal(t, "Engineer", data[0].(map[string]any)["title"])
+}
+
+func TestListJobFamilies(t *testing.T) {
+	tenantID := uuid.New()
+	uc := &fakeOrgUseCase{jobFamilies: []*domain.JobFamily{
+		{ID: uuid.New(), TenantID: tenantID, Name: "Engineering", Code: "ENG"},
+	}}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/job-families", nil, token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].([]any)
+	require.Len(t, data, 1)
+	assert.Equal(t, "Engineering", data[0].(map[string]any)["name"])
+	assert.Equal(t, "ENG", data[0].(map[string]any)["code"])
 }
 
 func TestUpdateJob(t *testing.T) {

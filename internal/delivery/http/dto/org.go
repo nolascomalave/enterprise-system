@@ -100,6 +100,18 @@ type EmployeeResponse struct {
 	UpdatedAt      time.Time `json:"updated_at"`
 }
 
+type JobFamilyResponse struct {
+	ID          string `json:"id"`
+	TenantID    string `json:"tenant_id"`
+	Name        string `json:"name"`
+	Code        string `json:"code"`
+	Description string `json:"description,omitempty"`
+}
+
+type JobFamilyListEnvelope struct {
+	Data []JobFamilyResponse `json:"data"`
+}
+
 type JobEnvelope struct {
 	Data JobResponse `json:"data"`
 }
@@ -152,6 +164,24 @@ func NewJobResponse(job *domain.Job) JobResponse {
 		MinSalary: moneyPtr(job.MinSalary), MaxSalary: moneyPtr(job.MaxSalary),
 		CreatedAt: job.CreatedAt, UpdatedAt: job.UpdatedAt,
 	}
+}
+
+func NewJobFamilyResponse(family *domain.JobFamily) JobFamilyResponse {
+	if family == nil {
+		return JobFamilyResponse{}
+	}
+	return JobFamilyResponse{
+		ID: family.ID.String(), TenantID: family.TenantID.String(),
+		Name: family.Name, Code: family.Code, Description: family.Description,
+	}
+}
+
+func NewJobFamilyListResponse(families []*domain.JobFamily) []JobFamilyResponse {
+	result := make([]JobFamilyResponse, 0, len(families))
+	for _, family := range families {
+		result = append(result, NewJobFamilyResponse(family))
+	}
+	return result
 }
 
 func NewJobListResponse(jobs []*domain.Job) []JobResponse {

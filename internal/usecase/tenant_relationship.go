@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -30,7 +31,15 @@ type TenantRelationshipService struct {
 	repo     domain.TenantRelationshipRepository
 	tx       TransactionManager
 	notifier NotificationSender
+	binder   TenantBinder
 	now      func() time.Time
+}
+
+// TenantBinder establishes the tenant context for side effects that must run
+// outside the transaction's tenant scope (for example, notifying the other
+// tenant of a relationship event).
+type TenantBinder interface {
+	BindTenant(ctx context.Context, tenantID, userID, sessionID uuid.UUID) context.Context
 }
 
 func NewTenantRelationshipService(
@@ -47,6 +56,37 @@ func NewTenantRelationshipService(
 // SetNotifier wires in-app notifications for relationship events.
 func (s *TenantRelationshipService) SetNotifier(notifier NotificationSender) {
 	s.notifier = notifier
+}
+
+// SetTenantBinder wires the binder used to notify the counterpart tenant after
+// the relationship transaction commits.
+func (s *TenantRelationshipService) SetTenantBinder(binder TenantBinder) {
+	s.binder = binder
+}
+
+// notifyAfterCommit delivers a tenant notification outside the relationship
+// transaction. The notification targets a different tenant, so it cannot share
+// the transaction's RLS scope. Delivery is best-effort: a notification failure
+// must not roll back or fail an already committed relationship change.
+func (s *TenantRelationshipService) notifyAfterCommit(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	notificationType, title string,
+	resource domain.NotificationResource,
+) {
+	if s.notifier == nil {
+		return
+	}
+	if s.binder == nil {
+		slog.Warn("tenant relationship: notification skipped, no tenant binder",
+			"type", notificationType, "tenant_id", tenantID)
+		return
+	}
+	nctx := s.binder.BindTenant(context.WithoutCancel(ctx), tenantID, uuid.Nil, uuid.Nil)
+	if _, err := s.notifier.SendNotification(nctx, tenantID, uuid.Nil, notificationType, title, resource); err != nil {
+		slog.Warn("tenant relationship: notification failed",
+			"type", notificationType, "tenant_id", tenantID, "error", err)
+	}
 }
 
 type StartPendingRelationshipInput struct {
@@ -91,20 +131,14 @@ func (s *TenantRelationshipService) StartPendingRelationship(
 			}
 			return fmt.Errorf("create tenant relationship: %w", err)
 		}
-		if s.notifier != nil {
-			if _, err := s.notifier.SendNotification(
-				ctx, relationship.TenantIDHolding, uuid.Nil,
-				"RELATIONSHIP_REQUESTED", "New subsidiary relationship request",
-				domain.NotificationResource{Type: "tenant_relationship", ID: relationship.ID},
-			); err != nil {
-				return fmt.Errorf("notify holding tenant: %w", err)
-			}
-		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.notifyAfterCommit(ctx, relationship.TenantIDHolding,
+		"RELATIONSHIP_REQUESTED", "New subsidiary relationship request",
+		domain.NotificationResource{Type: "tenant_relationship", ID: relationship.ID})
 	return relationship, nil
 }
 
@@ -132,7 +166,11 @@ func (s *TenantRelationshipService) EmitInviteToken(
 	}
 	now := s.now().UTC()
 
-	var result *EmitInviteTokenResult
+	var (
+		result         *EmitInviteTokenResult
+		notifyTenantID uuid.UUID
+		notifyInviteID uuid.UUID
+	)
 	err := s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
 		relationship, err := s.repo.LockRelationship(ctx, input.RelationshipID)
 		if err != nil {
@@ -177,21 +215,17 @@ func (s *TenantRelationshipService) EmitInviteToken(
 		if err := s.repo.CreateInvite(ctx, invite); err != nil {
 			return fmt.Errorf("create tenant relationship invite: %w", err)
 		}
-		if s.notifier != nil {
-			if _, err := s.notifier.SendNotification(
-				ctx, relationship.TenantIDSubsidiary, uuid.Nil,
-				"RELATIONSHIP_INVITE", "You have a pending relationship invitation",
-				domain.NotificationResource{Type: "tenant_relationship_invite", ID: invite.ID},
-			); err != nil {
-				return fmt.Errorf("notify subsidiary tenant: %w", err)
-			}
-		}
+		notifyTenantID = relationship.TenantIDSubsidiary
+		notifyInviteID = invite.ID
 		result = &EmitInviteTokenResult{InviteCode: inviteCode, Invite: invite}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.notifyAfterCommit(ctx, notifyTenantID,
+		"RELATIONSHIP_INVITE", "You have a pending relationship invitation",
+		domain.NotificationResource{Type: "tenant_relationship_invite", ID: notifyInviteID})
 	return result, nil
 }
 

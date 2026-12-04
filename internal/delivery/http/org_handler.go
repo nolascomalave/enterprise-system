@@ -18,6 +18,7 @@ import (
 type OrgStructureUseCase interface {
 	CreateJob(ctx context.Context, in usecase.CreateJobInput) (*domain.Job, error)
 	ListJobs(ctx context.Context) ([]*domain.Job, error)
+	ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error)
 	UpdateJob(ctx context.Context, in usecase.UpdateJobInput) (*domain.Job, error)
 
 	CreateDepartment(ctx context.Context, in usecase.CreateDepartmentInput) (*domain.Department, error)
@@ -122,6 +123,29 @@ func (h *OrgHandler) ListJobs(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": dto.NewJobListResponse(jobs)})
+}
+
+// ListJobFamilies godoc
+// @Summary      List job families
+// @Description  Lists job families for the authenticated tenant.
+// @Tags         Jobs
+// @Produce      json
+// @Security     BearerAuth
+// @Param        X-App-Client-ID header string true "Client application UUID"
+// @Success      200 {object} dto.JobFamilyListEnvelope
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /job-families [get]
+func (h *OrgHandler) ListJobFamilies(c *gin.Context) {
+	if _, ok := h.session(c); !ok {
+		return
+	}
+	families, err := h.uc.ListJobFamilies(c.Request.Context())
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.JobFamilyListEnvelope{Data: dto.NewJobFamilyListResponse(families)})
 }
 
 // UpdateJob godoc

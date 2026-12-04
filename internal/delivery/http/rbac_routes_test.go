@@ -67,6 +67,12 @@ func TestPartyUpdateRouteUsesPartyWrite(t *testing.T) {
 	require.Equal(t, "party:write", function)
 }
 
+func TestJobFamilyListRouteUsesOrgRead(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodGet, "/api/v1/job-families")
+	require.True(t, ok)
+	require.Equal(t, "org:read", function)
+}
+
 func TestEmployeeGetByIDRouteUsesOrgRead(t *testing.T) {
 	function, ok := requiredRBACFunction(http.MethodGet, "/api/v1/employees/:id")
 	require.True(t, ok)

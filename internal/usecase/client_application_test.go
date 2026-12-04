@@ -197,6 +197,33 @@ func TestCreatePlatformFirstPartyApplication(t *testing.T) {
 	assert.Equal(t, "PLATFORM", claims.ApplicationScope)
 }
 
+func TestCreatePlatformAllowsAppIdentifyScope(t *testing.T) {
+	service := NewClientApplicationService(newFakeClientApplicationRepo(), clientApplicationTestManager(t),
+		newFakeTxManager(), time.Now)
+
+	created, err := service.Create(context.Background(), CreateClientApplicationInput{
+		Name: "Flutter Official Multi-Tenant", Scopes: []string{"app:identify"},
+		ClientType: domain.ClientTypeFirstParty, ApplicationScope: domain.ApplicationScopePlatform,
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, created.Application)
+	assert.Equal(t, []string{"app:identify"}, created.Application.Scopes)
+	assert.Nil(t, created.Application.TenantID)
+}
+
+func TestCreatePlatformRejectsTenantScopes(t *testing.T) {
+	service := NewClientApplicationService(newFakeClientApplicationRepo(), clientApplicationTestManager(t),
+		newFakeTxManager(), time.Now)
+
+	_, err := service.Create(context.Background(), CreateClientApplicationInput{
+		Name: "Bad platform", Scopes: []string{"parties:read"},
+		ClientType: domain.ClientTypeFirstParty, ApplicationScope: domain.ApplicationScopePlatform,
+	})
+
+	require.ErrorIs(t, err, domain.ErrInvalidClientApplication)
+}
+
 func TestCreatePlatformRejectsThirdParty(t *testing.T) {
 	service := NewClientApplicationService(newFakeClientApplicationRepo(), clientApplicationTestManager(t),
 		newFakeTxManager(), time.Now)

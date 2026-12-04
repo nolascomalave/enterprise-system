@@ -183,6 +183,7 @@ func main() {
 	notificationRepo := repository.NewNotificationRepository(client)
 	notificationService := usecase.NewNotificationService(notificationRepo, txManager, time.Now)
 	tenantRelationshipService.SetNotifier(notificationService)
+	tenantRelationshipService.SetTenantBinder(binder)
 
 	var notificationStream deliveryhttp.NotificationStream
 	if redisClient != nil {

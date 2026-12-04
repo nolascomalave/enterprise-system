@@ -10,6 +10,7 @@ import (
 	"enterprise-system/ent/departmentgroupassignment"
 	"enterprise-system/ent/departmenttranslation"
 	"enterprise-system/ent/employee"
+	"enterprise-system/ent/jobfamily"
 	"enterprise-system/internal/domain"
 	"github.com/google/uuid"
 )
@@ -64,7 +65,10 @@ func (r *OrgStructureRepository) GetJobFamily(ctx context.Context, id uuid.UUID)
 func (r *OrgStructureRepository) ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error) {
 	var result []*domain.JobFamily
 	err := r.withClient(ctx, func(client *ent.Client) error {
-		rows, err := client.JobFamily.Query().All(ctx)
+		rows, err := client.JobFamily.Query().
+			Where(jobfamily.DeletedAtIsNil()).
+			Order(ent.Asc(jobfamily.FieldName)).
+			All(ctx)
 		if err != nil {
 			return repoError(err)
 		}
