@@ -10,6 +10,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestAppIdentifyClientTokenIsForbiddenOnTenantRoute(t *testing.T) {
+	manager := testAuthManager(t)
+	token, err := manager.IssueClientToken(nil, "multi-tenant-app", "FIRST_PARTY", "PLATFORM",
+		[]string{auth.ScopeAppIdentify})
+	require.NoError(t, err)
+
+	router := NewRouter(Dependencies{PartyUseCase: &fakePartyUseCase{}, TokenManager: manager})
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/parties", nil, token)
+
+	assert.Equal(t, http.StatusForbidden, recorder.Code)
+}
+
+func TestAppIdentifyScopeIsNotMappedToRoutes(t *testing.T) {
+	for route, scope := range routeScopes {
+		require.NotEqual(t, auth.ScopeAppIdentify, scope, route)
+	}
+}
+
 func TestClientCredentialsScopesRestrictRoutes(t *testing.T) {
 	manager := testAuthManager(t)
 	tenantID := uuid.New()

@@ -198,3 +198,20 @@ func TestAuthRateLimit(t *testing.T) {
 	assert.Equal(t, "rate_limited", bodyJSON["code"])
 	assert.NotEmpty(t, recorder.Header().Get("Retry-After"))
 }
+
+func TestLoginInvalidBodyReturnsFieldDetails(t *testing.T) {
+	uc := &fakeAuthUseCase{}
+	router := authRouter(t, uc, 5)
+
+	recorder := requestWithToken(router, http.MethodPost, "/api/v1/auth/login",
+		[]byte(`{"email":"not-an-email"}`), "")
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+	body := decodeBody(t, recorder)
+	assert.Equal(t, "validation_failed", body["code"])
+	assert.Equal(t, "Datos inválidos", body["error"])
+	details := body["details"].(map[string]any)
+	assert.Equal(t, "es requerido", details["tenant_id"])
+	assert.Equal(t, "formato inválido", details["email"])
+	assert.Equal(t, "es requerido", details["password"])
+}

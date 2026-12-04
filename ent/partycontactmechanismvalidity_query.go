@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"enterprise-system/ent/internal"
+	"enterprise-system/ent/party"
 	"enterprise-system/ent/partycontactmechanism"
 	"enterprise-system/ent/partycontactmechanismvalidity"
 	"enterprise-system/ent/predicate"
@@ -29,7 +30,7 @@ type PartyContactMechanismValidityQuery struct {
 	predicates                []predicate.PartyContactMechanismValidity
 	withTenant                *SubscriptionQuery
 	withPartyContactMechanism *PartyContactMechanismQuery
-	withFKs                   bool
+	withParty                 *PartyQuery
 	modifiers                 []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -110,6 +111,31 @@ func (_q *PartyContactMechanismValidityQuery) QueryPartyContactMechanism() *Part
 		)
 		schemaConfig := _q.schemaConfig
 		step.To.Schema = schemaConfig.PartyContactMechanism
+		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryParty chains the current query on the "party" edge.
+func (_q *PartyContactMechanismValidityQuery) QueryParty() *PartyQuery {
+	query := (&PartyClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(partycontactmechanismvalidity.Table, partycontactmechanismvalidity.FieldID, selector),
+			sqlgraph.To(party.Table, party.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, partycontactmechanismvalidity.PartyTable, partycontactmechanismvalidity.PartyColumn),
+		)
+		schemaConfig := _q.schemaConfig
+		step.To.Schema = schemaConfig.Party
 		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -311,6 +337,7 @@ func (_q *PartyContactMechanismValidityQuery) Clone() *PartyContactMechanismVali
 		predicates:                append([]predicate.PartyContactMechanismValidity{}, _q.predicates...),
 		withTenant:                _q.withTenant.Clone(),
 		withPartyContactMechanism: _q.withPartyContactMechanism.Clone(),
+		withParty:                 _q.withParty.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -336,6 +363,17 @@ func (_q *PartyContactMechanismValidityQuery) WithPartyContactMechanism(opts ...
 		opt(query)
 	}
 	_q.withPartyContactMechanism = query
+	return _q
+}
+
+// WithParty tells the query-builder to eager-load the nodes that are connected to
+// the "party" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PartyContactMechanismValidityQuery) WithParty(opts ...func(*PartyQuery)) *PartyContactMechanismValidityQuery {
+	query := (&PartyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withParty = query
 	return _q
 }
 
@@ -416,16 +454,13 @@ func (_q *PartyContactMechanismValidityQuery) prepareQuery(ctx context.Context) 
 func (_q *PartyContactMechanismValidityQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*PartyContactMechanismValidity, error) {
 	var (
 		nodes       = []*PartyContactMechanismValidity{}
-		withFKs     = _q.withFKs
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withTenant != nil,
 			_q.withPartyContactMechanism != nil,
+			_q.withParty != nil,
 		}
 	)
-	if withFKs {
-		_spec.Node.Columns = append(_spec.Node.Columns, partycontactmechanismvalidity.ForeignKeys...)
-	}
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*PartyContactMechanismValidity).scanValues(nil, columns)
 	}
@@ -458,6 +493,12 @@ func (_q *PartyContactMechanismValidityQuery) sqlAll(ctx context.Context, hooks 
 	if query := _q.withPartyContactMechanism; query != nil {
 		if err := _q.loadPartyContactMechanism(ctx, query, nodes, nil,
 			func(n *PartyContactMechanismValidity, e *PartyContactMechanism) { n.Edges.PartyContactMechanism = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withParty; query != nil {
+		if err := _q.loadParty(ctx, query, nodes, nil,
+			func(n *PartyContactMechanismValidity, e *Party) { n.Edges.Party = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -522,6 +563,35 @@ func (_q *PartyContactMechanismValidityQuery) loadPartyContactMechanism(ctx cont
 	}
 	return nil
 }
+func (_q *PartyContactMechanismValidityQuery) loadParty(ctx context.Context, query *PartyQuery, nodes []*PartyContactMechanismValidity, init func(*PartyContactMechanismValidity), assign func(*PartyContactMechanismValidity, *Party)) error {
+	ids := make([]uuid.UUID, 0, len(nodes))
+	nodeids := make(map[uuid.UUID][]*PartyContactMechanismValidity)
+	for i := range nodes {
+		fk := nodes[i].PartyID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(party.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "party_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
 
 func (_q *PartyContactMechanismValidityQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
@@ -558,6 +628,9 @@ func (_q *PartyContactMechanismValidityQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withPartyContactMechanism != nil {
 			_spec.Node.AddColumnOnce(partycontactmechanismvalidity.FieldPartyContactMechanismID)
+		}
+		if _q.withParty != nil {
+			_spec.Node.AddColumnOnce(partycontactmechanismvalidity.FieldPartyID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

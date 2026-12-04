@@ -1681,7 +1681,6 @@ var (
 	// PartyContactMechanismValiditiesColumns holds the columns for the "party_contact_mechanism_validities" table.
 	PartyContactMechanismValiditiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
-		{Name: "party_id", Type: field.TypeUUID},
 		{Name: "contact_mechanism_id", Type: field.TypeUUID},
 		{Name: "contact_type", Type: field.TypeEnum, Enums: []string{"EMAIL", "PHONE", "MOBILE", "FAX", "WEBSITE"}},
 		{Name: "is_primary", Type: field.TypeBool, Default: false},
@@ -1689,7 +1688,7 @@ var (
 		{Name: "end_date", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "updated_at", Type: field.TypeTime, Default: schema.Expr("now()")},
-		{Name: "party_party_contact_mechanism_validities", Type: field.TypeUUID, Nullable: true},
+		{Name: "party_id", Type: field.TypeUUID},
 		{Name: "party_contact_mechanism_id", Type: field.TypeUUID},
 		{Name: "tenant_id", Type: field.TypeUUID},
 	}
@@ -1701,19 +1700,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "party_contact_mechanism_validities_parties_party_contact_mechanism_validities",
-				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[9]},
+				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[8]},
 				RefColumns: []*schema.Column{PartiesColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "party_contact_mechanism_validities_party_contact_mechanisms_validities",
-				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[10]},
+				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[9]},
 				RefColumns: []*schema.Column{PartyContactMechanismsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
 			{
 				Symbol:     "party_contact_mechanism_validities_subscriptions_party_contact_mechanism_validities",
-				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[11]},
+				Columns:    []*schema.Column{PartyContactMechanismValiditiesColumns[10]},
 				RefColumns: []*schema.Column{SubscriptionsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -1722,12 +1721,12 @@ var (
 			{
 				Name:    "partycontactmechanismvalidity_tenant_id_party_contact_mechanism_id_start_date",
 				Unique:  false,
-				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[11], PartyContactMechanismValiditiesColumns[10], PartyContactMechanismValiditiesColumns[5]},
+				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[10], PartyContactMechanismValiditiesColumns[9], PartyContactMechanismValiditiesColumns[4]},
 			},
 			{
 				Name:    "partycontactmechanismvalidity_tenant_id_party_contact_mechanism_id",
 				Unique:  true,
-				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[11], PartyContactMechanismValiditiesColumns[10]},
+				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[10], PartyContactMechanismValiditiesColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "end_date IS NULL",
 				},
@@ -1735,7 +1734,7 @@ var (
 			{
 				Name:    "partycontactmechanismvalidity_tenant_id_party_id_contact_type",
 				Unique:  true,
-				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[11], PartyContactMechanismValiditiesColumns[1], PartyContactMechanismValiditiesColumns[3]},
+				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[10], PartyContactMechanismValiditiesColumns[8], PartyContactMechanismValiditiesColumns[2]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "is_primary AND end_date IS NULL",
 				},
@@ -1743,7 +1742,7 @@ var (
 			{
 				Name:    "partycontactmechanismvalidity_tenant_id_contact_mechanism_id",
 				Unique:  true,
-				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[11], PartyContactMechanismValiditiesColumns[2]},
+				Columns: []*schema.Column{PartyContactMechanismValiditiesColumns[10], PartyContactMechanismValiditiesColumns[1]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "end_date IS NULL",
 				},
@@ -2590,11 +2589,13 @@ var (
 		{Name: "tenant_id_holding", Type: field.TypeUUID},
 		{Name: "tenant_id_subsidiary", Type: field.TypeUUID},
 		{Name: "relationship_type", Type: field.TypeString},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "APPROVED", "REJECTED", "CANCELED"}, Default: "PENDING"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"PENDING", "APPROVED", "REJECTED", "CANCELED", "REVOKED"}, Default: "PENDING"},
 		{Name: "requested_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "approved_at", Type: field.TypeTime, Nullable: true},
 		{Name: "rejected_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revocation_reason", Type: field.TypeString, Nullable: true},
 		{Name: "ends_at", Type: field.TypeTime, Nullable: true},
 		{Name: "rejection_reason", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime, Default: schema.Expr("now()")},
@@ -2636,6 +2637,7 @@ var (
 		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
 		{Name: "token_hash", Type: field.TypeBytes},
 		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "issued_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "consumed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_at", Type: field.TypeTime, Nullable: true},
 		{Name: "canceled_by_tenant_id", Type: field.TypeUUID, Nullable: true},
@@ -2651,7 +2653,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "tenant_relationship_invites_tenant_relationships_invites",
-				Columns:    []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns:    []*schema.Column{TenantRelationshipInvitesColumns[9]},
 				RefColumns: []*schema.Column{TenantRelationshipsColumns[0]},
 				OnDelete:   schema.Restrict,
 			},
@@ -2665,7 +2667,7 @@ var (
 			{
 				Name:    "tenantrelationshipinvite_relationship_id",
 				Unique:  false,
-				Columns: []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns: []*schema.Column{TenantRelationshipInvitesColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "canceled_at IS NOT NULL",
 				},
@@ -2673,7 +2675,7 @@ var (
 			{
 				Name:    "tenantrelationshipinvite_relationship_id",
 				Unique:  false,
-				Columns: []*schema.Column{TenantRelationshipInvitesColumns[8]},
+				Columns: []*schema.Column{TenantRelationshipInvitesColumns[9]},
 			},
 		},
 	}

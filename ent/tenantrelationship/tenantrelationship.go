@@ -32,6 +32,10 @@ const (
 	FieldRejectedAt = "rejected_at"
 	// FieldCanceledAt holds the string denoting the canceled_at field in the database.
 	FieldCanceledAt = "canceled_at"
+	// FieldRevokedAt holds the string denoting the revoked_at field in the database.
+	FieldRevokedAt = "revoked_at"
+	// FieldRevocationReason holds the string denoting the revocation_reason field in the database.
+	FieldRevocationReason = "revocation_reason"
 	// FieldEndsAt holds the string denoting the ends_at field in the database.
 	FieldEndsAt = "ends_at"
 	// FieldRejectionReason holds the string denoting the rejection_reason field in the database.
@@ -73,6 +77,8 @@ var Columns = []string{
 	FieldApprovedAt,
 	FieldRejectedAt,
 	FieldCanceledAt,
+	FieldRevokedAt,
+	FieldRevocationReason,
 	FieldEndsAt,
 	FieldRejectionReason,
 	FieldCreatedAt,
@@ -116,6 +122,7 @@ const (
 	StatusAPPROVED Status = "APPROVED"
 	StatusREJECTED Status = "REJECTED"
 	StatusCANCELED Status = "CANCELED"
+	StatusREVOKED  Status = "REVOKED"
 )
 
 func (s Status) String() string {
@@ -125,7 +132,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPENDING, StatusAPPROVED, StatusREJECTED, StatusCANCELED:
+	case StatusPENDING, StatusAPPROVED, StatusREJECTED, StatusCANCELED, StatusREVOKED:
 		return nil
 	default:
 		return fmt.Errorf("tenantrelationship: invalid enum value for status field: %q", s)
@@ -178,6 +185,16 @@ func ByRejectedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCanceledAt orders the results by the canceled_at field.
 func ByCanceledAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCanceledAt, opts...).ToFunc()
+}
+
+// ByRevokedAt orders the results by the revoked_at field.
+func ByRevokedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevokedAt, opts...).ToFunc()
+}
+
+// ByRevocationReason orders the results by the revocation_reason field.
+func ByRevocationReason(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevocationReason, opts...).ToFunc()
 }
 
 // ByEndsAt orders the results by the ends_at field.

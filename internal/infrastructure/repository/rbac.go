@@ -18,6 +18,7 @@ import (
 	"enterprise-system/ent/rolemenuoption"
 	"enterprise-system/ent/systemfunction"
 	"enterprise-system/ent/tenantrole"
+	"enterprise-system/ent/usercredentials"
 	"enterprise-system/ent/userroleassignment"
 	"enterprise-system/internal/domain"
 
@@ -68,20 +69,27 @@ func (r *RBACRepository) CreateSystemFunction(ctx context.Context, fn *domain.Sy
 func (r *RBACRepository) AppClientAllowed(ctx context.Context, tenantID, appClientID uuid.UUID) (bool, error) {
 	var allowed bool
 	err := r.withClient(ctx, func(client *ent.Client) error {
-		app, err := client.ClientApplication.Query().
+		// Exist avoids loading the scopes column: it is a PostgreSQL text[]
+		// and Ent's field.Strings expects JSON semantics.
+		ok, err := client.ClientApplication.Query().
 			Where(
 				clientapplication.ID(appClientID),
 				clientapplication.IsActive(true),
 				clientapplication.DeletedAtIsNil(),
+				clientapplication.Or(
+					clientapplication.TenantID(tenantID),
+					clientapplication.And(
+						clientapplication.TenantIDIsNil(),
+						clientapplication.ClientTypeEQ(clientapplication.ClientTypeFIRST_PARTY),
+						clientapplication.ApplicationScopeEQ(clientapplication.ApplicationScopePLATFORM),
+					),
+				),
 			).
-			Only(ctx)
+			Exist(ctx)
 		if err != nil {
-			if ent.IsNotFound(err) {
-				return nil
-			}
 			return repoError(err)
 		}
-		allowed = app.TenantID == nil || *app.TenantID == tenantID
+		allowed = ok
 		return nil
 	})
 	return allowed, err
@@ -581,7 +589,19 @@ func (r *RBACRepository) ListUserRoleAssignments(ctx context.Context, tenantID, 
 func (r *RBACRepository) ResolvePermissionUniverse(ctx context.Context, tenantID, userCredentialsID, appClientID uuid.UUID) (*domain.PermissionUniverse, error) {
 	var result []string
 	err := r.withClient(ctx, func(client *ent.Client) error {
-		creds, err := client.UserCredentials.Get(ctx, userCredentialsID)
+		// The HTTP session carries party_id in UserID, while the rest of the
+		// RBAC schema keys assignments by user_credentials.id. Accept both to
+		// keep the API stable and support direct credential-id callers.
+		creds, err := client.UserCredentials.Query().
+			Where(
+				usercredentials.TenantID(tenantID),
+				usercredentials.DeletedAtIsNil(),
+				usercredentials.Or(
+					usercredentials.ID(userCredentialsID),
+					usercredentials.PartyID(userCredentialsID),
+				),
+			).
+			Only(ctx)
 		if err != nil {
 			if ent.IsNotFound(err) {
 				return domain.ErrPermissionNotFound
@@ -691,7 +711,7 @@ func (r *RBACRepository) ResolvePermissionUniverse(ctx context.Context, tenantID
 		assignments, err := client.UserRoleAssignment.Query().
 			Where(
 				userroleassignment.TenantID(tenantID),
-				userroleassignment.UserCredentialsID(userCredentialsID),
+				userroleassignment.UserCredentialsID(creds.ID),
 				userroleassignment.IsGranted(true),
 			).
 			WithTenantRole(func(q *ent.TenantRoleQuery) {

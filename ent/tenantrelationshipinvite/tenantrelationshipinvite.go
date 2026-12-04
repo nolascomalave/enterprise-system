@@ -21,6 +21,8 @@ const (
 	FieldTokenHash = "token_hash"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
+	// FieldIssuedAt holds the string denoting the issued_at field in the database.
+	FieldIssuedAt = "issued_at"
 	// FieldConsumedAt holds the string denoting the consumed_at field in the database.
 	FieldConsumedAt = "consumed_at"
 	// FieldCanceledAt holds the string denoting the canceled_at field in the database.
@@ -50,6 +52,7 @@ var Columns = []string{
 	FieldRelationshipID,
 	FieldTokenHash,
 	FieldExpiresAt,
+	FieldIssuedAt,
 	FieldConsumedAt,
 	FieldCanceledAt,
 	FieldCanceledByTenantID,
@@ -70,6 +73,8 @@ func ValidColumn(column string) bool {
 var (
 	// TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	TokenHashValidator func([]byte) error
+	// DefaultIssuedAt holds the default value on creation for the "issued_at" field.
+	DefaultIssuedAt func() time.Time
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -96,6 +101,11 @@ func ByRelationshipID(opts ...sql.OrderTermOption) OrderOption {
 // ByExpiresAt orders the results by the expires_at field.
 func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldExpiresAt, opts...).ToFunc()
+}
+
+// ByIssuedAt orders the results by the issued_at field.
+func ByIssuedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIssuedAt, opts...).ToFunc()
 }
 
 // ByConsumedAt orders the results by the consumed_at field.

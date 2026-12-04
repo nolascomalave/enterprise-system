@@ -47,11 +47,13 @@ func (t *fakeTx) Rollback() error {
 }
 
 type fakeDriver struct {
-	tx        *fakeTx
-	txErr     error
-	beginTx   *fakeTx
-	beginErr  error
-	beginOpts *sql.TxOptions
+	tx                 *fakeTx
+	txErr              error
+	beginTx            *fakeTx
+	beginErr           error
+	beginOpts          *sql.TxOptions
+	queryContextCalled bool
+	execContextCalled  bool
 }
 
 func (d *fakeDriver) Exec(ctx context.Context, query string, args, v any) error {
@@ -75,6 +77,16 @@ func (d *fakeDriver) BeginTx(ctx context.Context, opts *sql.TxOptions) (dialect.
 		return nil, d.beginErr
 	}
 	return d.beginTx, nil
+}
+
+func (d *fakeDriver) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	d.queryContextCalled = true
+	return nil, nil
+}
+
+func (d *fakeDriver) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	d.execContextCalled = true
+	return nil, nil
 }
 
 func (d *fakeDriver) Close() error { return nil }
@@ -257,4 +269,17 @@ func TestSessionTxAllowsUserUpdateWithinSameTenant(t *testing.T) {
 	assert.Contains(t, ftx.calls[1].query, "app.current_tenant_id")
 	assert.Equal(t, []any{updated.TenantID.String(), updated.UserID.String(), updated.SessionID.String()}, ftx.calls[1].args)
 	assert.Equal(t, "SELECT party", ftx.calls[2].query)
+}
+
+func TestDriverQueryAndExecContextDelegateToUnderlyingDriver(t *testing.T) {
+	underlying := &fakeDriver{}
+	driver := NewDriver(underlying)
+
+	_, err := driver.QueryContext(context.Background(), "SELECT 1")
+	require.NoError(t, err)
+	assert.True(t, underlying.queryContextCalled)
+
+	_, err = driver.ExecContext(context.Background(), "SELECT 1")
+	require.NoError(t, err)
+	assert.True(t, underlying.execContextCalled)
 }

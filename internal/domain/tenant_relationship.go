@@ -16,11 +16,12 @@ const (
 	RelationshipApproved RelationshipStatus = "APPROVED"
 	RelationshipRejected RelationshipStatus = "REJECTED"
 	RelationshipCanceled RelationshipStatus = "CANCELED"
+	RelationshipRevoked  RelationshipStatus = "REVOKED"
 )
 
 func (s RelationshipStatus) Valid() bool {
 	switch s {
-	case RelationshipPending, RelationshipApproved, RelationshipRejected, RelationshipCanceled:
+	case RelationshipPending, RelationshipApproved, RelationshipRejected, RelationshipCanceled, RelationshipRevoked:
 		return true
 	default:
 		return false
@@ -38,6 +39,8 @@ type TenantRelationship struct {
 	ApprovedAt         *time.Time
 	RejectedAt         *time.Time
 	CanceledAt         *time.Time
+	RevokedAt          *time.Time
+	RevocationReason   string
 	EndsAt             *time.Time
 	RejectionReason    string
 	CreatedAt          time.Time
@@ -82,6 +85,19 @@ func (r *TenantRelationship) Cancel(at time.Time, reason string) error {
 	return nil
 }
 
+func (r *TenantRelationship) Revoke(at time.Time, reason string) error {
+	if r.Status != RelationshipApproved {
+		return fmt.Errorf("%w: only APPROVED can be revoked", ErrInvalidRelationshipTransition)
+	}
+	at = at.UTC()
+	r.Status = RelationshipRevoked
+	r.RevokedAt = &at
+	r.RevocationReason = strings.TrimSpace(reason)
+	r.EndsAt = &at
+	r.UpdatedAt = at
+	return nil
+}
+
 func (r *TenantRelationship) Reject(at time.Time, reason string) error {
 	if r.Status != RelationshipPending {
 		return fmt.Errorf("%w: only PENDING can be rejected", ErrInvalidRelationshipTransition)
@@ -94,12 +110,24 @@ func (r *TenantRelationship) Reject(at time.Time, reason string) error {
 	return nil
 }
 
+// RelationshipDetail enriches a relationship with tenant names and the latest
+// emitted invite timestamp.
+type RelationshipDetail struct {
+	TenantRelationship
+	HoldingName      string
+	SubsidiaryName   string
+	RevokedAt        *time.Time
+	RevocationReason string
+	TokenEmittedAt   *time.Time
+}
+
 // TenantRelationshipInvite is an invitation to accept a pending relationship.
 type TenantRelationshipInvite struct {
 	ID                 uuid.UUID
 	RelationshipID     uuid.UUID
 	TokenHash          []byte
 	ExpiresAt          time.Time
+	IssuedAt           time.Time
 	ConsumedAt         *time.Time
 	CanceledAt         *time.Time
 	CanceledByTenantID *uuid.UUID
@@ -138,6 +166,8 @@ type TenantRelationshipRepository interface {
 	WouldCreateCycle(ctx context.Context, holdingID, subsidiaryID uuid.UUID) (bool, error)
 	FindRelationship(ctx context.Context, relationshipID uuid.UUID) (*TenantRelationship, error)
 	UpdateRelationship(ctx context.Context, relationship *TenantRelationship) error
+	List(ctx context.Context, tenantID uuid.UUID) ([]*RelationshipDetail, error)
+	GetByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*RelationshipDetail, error)
 
 	// Invites
 	CreateInvite(ctx context.Context, invite *TenantRelationshipInvite) error

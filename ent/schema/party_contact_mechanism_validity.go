@@ -66,6 +66,11 @@ func (PartyContactMechanismValidity) Edges() []ent.Edge {
 			Field("party_contact_mechanism_id").
 			Unique().
 			Required(),
+		edge.From("party", Party.Type).
+			Ref("party_contact_mechanism_validities").
+			Field("party_id").
+			Unique().
+			Required(),
 	}
 }
 

@@ -50,8 +50,8 @@ func (h *MFAHandler) UpdatePreferences(c *gin.Context) {
 	}
 
 	var request dto.UpdateMFAPreferencesRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -94,8 +94,8 @@ func (h *MFAHandler) RequestSecurityCode(c *gin.Context) {
 	}
 
 	var request dto.RequestSecurityCodeRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -161,8 +161,8 @@ func (h *MFAHandler) VerifyTOTP(c *gin.Context) {
 	}
 
 	var request dto.TOTPVerifyRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 

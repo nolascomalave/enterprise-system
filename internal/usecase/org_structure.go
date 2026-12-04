@@ -233,6 +233,41 @@ func (s *OrgStructure) GetDepartment(ctx context.Context, id uuid.UUID) (*domain
 	})
 }
 
+func (s *OrgStructure) GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error) {
+	if tenantID == uuid.Nil || departmentID == uuid.Nil {
+		return nil, validationError("invalid_department", "tenant_id and department_id are required", domain.ErrInvalidDepartment)
+	}
+	department, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.Department, error) {
+		return s.repo.GetDepartmentByID(ctx, tenantID, departmentID)
+	})
+	if errors.Is(err, domain.ErrDepartmentNotFound) {
+		return nil, notFoundError("department_not_found", "department not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get department: %w", err)
+	}
+	return department, nil
+}
+
+func (s *OrgStructure) GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error) {
+	if tenantID == uuid.Nil || departmentID == uuid.Nil {
+		return nil, validationError("invalid_department", "tenant_id and department_id are required", domain.ErrInvalidDepartment)
+	}
+	groups, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) ([]*domain.CorporateGroup, error) {
+		if _, err := s.repo.GetDepartmentByID(ctx, tenantID, departmentID); err != nil {
+			return nil, err
+		}
+		return s.repo.GetDepartmentGroups(ctx, tenantID, departmentID)
+	})
+	if errors.Is(err, domain.ErrDepartmentNotFound) {
+		return nil, notFoundError("department_not_found", "department not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get department groups: %w", err)
+	}
+	return groups, nil
+}
+
 func (s *OrgStructure) ListDepartments(ctx context.Context) ([]*domain.Department, error) {
 	return readWithinTransaction(ctx, s.tx, func(ctx context.Context) ([]*domain.Department, error) {
 		return s.repo.ListDepartments(ctx)
@@ -377,6 +412,22 @@ func (s *OrgStructure) GetEmployee(ctx context.Context, partyID uuid.UUID) (*dom
 	return readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.Employee, error) {
 		return s.repo.GetEmployee(ctx, partyID)
 	})
+}
+
+func (s *OrgStructure) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	if tenantID == uuid.Nil || employeeID == uuid.Nil {
+		return nil, validationError("invalid_employee", "tenant_id and employee_id are required", domain.ErrInvalidEmployee)
+	}
+	employee, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.Employee, error) {
+		return s.repo.GetEmployeeByID(ctx, tenantID, employeeID)
+	})
+	if errors.Is(err, domain.ErrEmployeeNotFound) {
+		return nil, notFoundError("employee_not_found", "employee not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get employee: %w", err)
+	}
+	return employee, nil
 }
 
 func (s *OrgStructure) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {

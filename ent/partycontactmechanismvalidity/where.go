@@ -162,26 +162,6 @@ func PartyIDNotIn(vs ...uuid.UUID) predicate.PartyContactMechanismValidity {
 	return predicate.PartyContactMechanismValidity(sql.FieldNotIn(FieldPartyID, vs...))
 }
 
-// PartyIDGT applies the GT predicate on the "party_id" field.
-func PartyIDGT(v uuid.UUID) predicate.PartyContactMechanismValidity {
-	return predicate.PartyContactMechanismValidity(sql.FieldGT(FieldPartyID, v))
-}
-
-// PartyIDGTE applies the GTE predicate on the "party_id" field.
-func PartyIDGTE(v uuid.UUID) predicate.PartyContactMechanismValidity {
-	return predicate.PartyContactMechanismValidity(sql.FieldGTE(FieldPartyID, v))
-}
-
-// PartyIDLT applies the LT predicate on the "party_id" field.
-func PartyIDLT(v uuid.UUID) predicate.PartyContactMechanismValidity {
-	return predicate.PartyContactMechanismValidity(sql.FieldLT(FieldPartyID, v))
-}
-
-// PartyIDLTE applies the LTE predicate on the "party_id" field.
-func PartyIDLTE(v uuid.UUID) predicate.PartyContactMechanismValidity {
-	return predicate.PartyContactMechanismValidity(sql.FieldLTE(FieldPartyID, v))
-}
-
 // ContactMechanismIDEQ applies the EQ predicate on the "contact_mechanism_id" field.
 func ContactMechanismIDEQ(v uuid.UUID) predicate.PartyContactMechanismValidity {
 	return predicate.PartyContactMechanismValidity(sql.FieldEQ(FieldContactMechanismID, v))
@@ -471,6 +451,35 @@ func HasPartyContactMechanismWith(preds ...predicate.PartyContactMechanism) pred
 		step := newPartyContactMechanismStep()
 		schemaConfig := internal.SchemaConfigFromContext(s.Context())
 		step.To.Schema = schemaConfig.PartyContactMechanism
+		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasParty applies the HasEdge predicate on the "party" edge.
+func HasParty() predicate.PartyContactMechanismValidity {
+	return predicate.PartyContactMechanismValidity(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, PartyTable, PartyColumn),
+		)
+		schemaConfig := internal.SchemaConfigFromContext(s.Context())
+		step.To.Schema = schemaConfig.Party
+		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPartyWith applies the HasEdge predicate on the "party" edge with a given conditions (other predicates).
+func HasPartyWith(preds ...predicate.Party) predicate.PartyContactMechanismValidity {
+	return predicate.PartyContactMechanismValidity(func(s *sql.Selector) {
+		step := newPartyStep()
+		schemaConfig := internal.SchemaConfigFromContext(s.Context())
+		step.To.Schema = schemaConfig.Party
 		step.Edge.Schema = schemaConfig.PartyContactMechanismValidity
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {

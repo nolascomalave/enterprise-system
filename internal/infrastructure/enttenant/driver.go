@@ -68,6 +68,37 @@ func (d *Driver) prepare(ctx context.Context, tx dialect.Tx) (dialect.Tx, error)
 	return &sessionTx{Tx: tx, applied: sc}, nil
 }
 
+// QueryContext delegates raw SQL queries to the underlying SQL driver. The
+// root client has no tenant context; callers must only use this for global,
+// non-RLS tables. Tenant-scoped raw queries must run inside a transaction so
+// sessionTx can apply SET LOCAL first.
+func (d *Driver) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if d == nil || d.Driver == nil {
+		return nil, errors.New("enttenant: nil driver")
+	}
+	querier, ok := d.Driver.(interface {
+		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	})
+	if !ok {
+		return nil, errors.New("enttenant: underlying driver does not support QueryContext")
+	}
+	return querier.QueryContext(ctx, query, args...)
+}
+
+// ExecContext delegates raw SQL execution to the underlying SQL driver.
+func (d *Driver) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	if d == nil || d.Driver == nil {
+		return nil, errors.New("enttenant: nil driver")
+	}
+	execer, ok := d.Driver.(interface {
+		ExecContext(context.Context, string, ...any) (sql.Result, error)
+	})
+	if !ok {
+		return nil, errors.New("enttenant: underlying driver does not support ExecContext")
+	}
+	return execer.ExecContext(ctx, query, args...)
+}
+
 // sessionTx applies a newly-bound SessionContext lazily. This supports flows
 // such as tenant onboarding where the tenant_id is only known after the global
 // subscription has been inserted inside the same transaction.

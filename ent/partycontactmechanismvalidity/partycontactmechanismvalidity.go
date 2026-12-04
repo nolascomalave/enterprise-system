@@ -40,6 +40,8 @@ const (
 	EdgeTenant = "tenant"
 	// EdgePartyContactMechanism holds the string denoting the party_contact_mechanism edge name in mutations.
 	EdgePartyContactMechanism = "party_contact_mechanism"
+	// EdgeParty holds the string denoting the party edge name in mutations.
+	EdgeParty = "party"
 	// Table holds the table name of the partycontactmechanismvalidity in the database.
 	Table = "party_contact_mechanism_validities"
 	// TenantTable is the table that holds the tenant relation/edge.
@@ -56,6 +58,13 @@ const (
 	PartyContactMechanismInverseTable = "party_contact_mechanisms"
 	// PartyContactMechanismColumn is the table column denoting the party_contact_mechanism relation/edge.
 	PartyContactMechanismColumn = "party_contact_mechanism_id"
+	// PartyTable is the table that holds the party relation/edge.
+	PartyTable = "party_contact_mechanism_validities"
+	// PartyInverseTable is the table name for the Party entity.
+	// It exists in this package in order to avoid circular dependency with the "party" package.
+	PartyInverseTable = "parties"
+	// PartyColumn is the table column denoting the party relation/edge.
+	PartyColumn = "party_id"
 )
 
 // Columns holds all SQL columns for partycontactmechanismvalidity fields.
@@ -73,21 +82,10 @@ var Columns = []string{
 	FieldUpdatedAt,
 }
 
-// ForeignKeys holds the SQL foreign-keys that are owned by the "party_contact_mechanism_validities"
-// table and are not defined as standalone fields in the schema.
-var ForeignKeys = []string{
-	"party_party_contact_mechanism_validities",
-}
-
 // ValidColumn reports if the column name is valid (part of the table columns).
 func ValidColumn(column string) bool {
 	for i := range Columns {
 		if column == Columns[i] {
-			return true
-		}
-	}
-	for i := range ForeignKeys {
-		if column == ForeignKeys[i] {
 			return true
 		}
 	}
@@ -204,6 +202,13 @@ func ByPartyContactMechanismField(field string, opts ...sql.OrderTermOption) Ord
 		sqlgraph.OrderByNeighborTerms(s, newPartyContactMechanismStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByPartyField orders the results by party field.
+func ByPartyField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPartyStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newTenantStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -216,5 +221,12 @@ func newPartyContactMechanismStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PartyContactMechanismInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, PartyContactMechanismTable, PartyContactMechanismColumn),
+	)
+}
+func newPartyStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PartyInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, PartyTable, PartyColumn),
 	)
 }

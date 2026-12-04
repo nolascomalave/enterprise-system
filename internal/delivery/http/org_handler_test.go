@@ -16,22 +16,29 @@ import (
 )
 
 type fakeOrgUseCase struct {
-	job         *domain.Job
-	jobs        []*domain.Job
-	department  *domain.Department
-	departments []*domain.Department
-	employee    *domain.Employee
-	employees   []*domain.Employee
-	jobInput    usecase.CreateJobInput
-	updateJob   usecase.UpdateJobInput
-	deptInput   usecase.CreateDepartmentInput
-	groupInput  usecase.CreateCorporateGroupInput
-	assignInput usecase.AssignDepartmentToGroupInput
-	group       *domain.CorporateGroup
-	groups      []*domain.CorporateGroup
-	assignErr   error
-	empInput    usecase.CreateEmployeeInput
-	err         error
+	job              *domain.Job
+	jobs             []*domain.Job
+	jobFamilies      []*domain.JobFamily
+	department       *domain.Department
+	departments      []*domain.Department
+	departmentGroups []*domain.CorporateGroup
+	getDeptErr       error
+	getGroupsErr     error
+	gotDepartmentID  uuid.UUID
+	employee         *domain.Employee
+	employees        []*domain.Employee
+	getEmployeeErr   error
+	gotEmployeeID    uuid.UUID
+	jobInput         usecase.CreateJobInput
+	updateJob        usecase.UpdateJobInput
+	deptInput        usecase.CreateDepartmentInput
+	groupInput       usecase.CreateCorporateGroupInput
+	assignInput      usecase.AssignDepartmentToGroupInput
+	group            *domain.CorporateGroup
+	groups           []*domain.CorporateGroup
+	assignErr        error
+	empInput         usecase.CreateEmployeeInput
+	err              error
 }
 
 func (f *fakeOrgUseCase) CreateJob(ctx context.Context, in usecase.CreateJobInput) (*domain.Job, error) {
@@ -47,6 +54,12 @@ func (f *fakeOrgUseCase) ListJobs(ctx context.Context) ([]*domain.Job, error) {
 	}
 	return f.jobs, nil
 }
+func (f *fakeOrgUseCase) ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.jobFamilies, nil
+}
 func (f *fakeOrgUseCase) UpdateJob(ctx context.Context, in usecase.UpdateJobInput) (*domain.Job, error) {
 	f.updateJob = in
 	if f.err != nil {
@@ -61,6 +74,22 @@ func (f *fakeOrgUseCase) CreateDepartment(ctx context.Context, in usecase.Create
 	}
 	return f.department, nil
 }
+func (f *fakeOrgUseCase) GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error) {
+	f.gotDepartmentID = departmentID
+	if f.getDeptErr != nil {
+		return nil, f.getDeptErr
+	}
+	return f.department, nil
+}
+
+func (f *fakeOrgUseCase) GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error) {
+	f.gotDepartmentID = departmentID
+	if f.getGroupsErr != nil {
+		return nil, f.getGroupsErr
+	}
+	return f.departmentGroups, nil
+}
+
 func (f *fakeOrgUseCase) ListDepartments(ctx context.Context) ([]*domain.Department, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -74,6 +103,14 @@ func (f *fakeOrgUseCase) CreateEmployee(ctx context.Context, in usecase.CreateEm
 	}
 	return f.employee, nil
 }
+func (f *fakeOrgUseCase) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	f.gotEmployeeID = employeeID
+	if f.getEmployeeErr != nil {
+		return nil, f.getEmployeeErr
+	}
+	return f.employee, nil
+}
+
 func (f *fakeOrgUseCase) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {
 	if f.err != nil {
 		return nil, f.err
@@ -142,6 +179,22 @@ func TestListJobs(t *testing.T) {
 	data := decodeBody(t, recorder)["data"].([]any)
 	require.Len(t, data, 1)
 	assert.Equal(t, "Engineer", data[0].(map[string]any)["title"])
+}
+
+func TestListJobFamilies(t *testing.T) {
+	tenantID := uuid.New()
+	uc := &fakeOrgUseCase{jobFamilies: []*domain.JobFamily{
+		{ID: uuid.New(), TenantID: tenantID, Name: "Engineering", Code: "ENG"},
+	}}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/job-families", nil, token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].([]any)
+	require.Len(t, data, 1)
+	assert.Equal(t, "Engineering", data[0].(map[string]any)["name"])
+	assert.Equal(t, "ENG", data[0].(map[string]any)["code"])
 }
 
 func TestUpdateJob(t *testing.T) {
@@ -375,3 +428,87 @@ func TestListCorporateGroupsMapsUseCaseError(t *testing.T) {
 
 	assert.Equal(t, http.StatusInternalServerError, recorder.Code)
 }
+
+func TestGetEmployeeByID(t *testing.T) {
+	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	tenantID := uuid.New()
+	employeeID := uuid.New()
+	uc := &fakeOrgUseCase{employee: &domain.Employee{
+		PartyID: employeeID, TenantID: tenantID, EmployeeCode: "EMP-1",
+		HireDate: now, Status: domain.EmployeeStatusActive,
+		JobID: uuid.New(), DepartmentID: uuid.New(), CreatedAt: now, UpdatedAt: now,
+	}}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/employees/"+employeeID.String(), nil, token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].(map[string]any)
+	assert.Equal(t, employeeID.String(), data["party_id"])
+	assert.Equal(t, "EMP-1", data["employee_code"])
+	assert.Equal(t, employeeID, uc.gotEmployeeID)
+}
+
+func TestGetEmployeeByIDNotFound(t *testing.T) {
+	uc := &fakeOrgUseCase{getEmployeeErr: domain.ErrEmployeeNotFound}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/employees/"+uuid.New().String(), nil, token)
+
+	require.Equal(t, http.StatusNotFound, recorder.Code)
+}
+
+func TestGetEmployeeByIDRejectsInvalidID(t *testing.T) {
+	uc := &fakeOrgUseCase{}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/employees/not-a-uuid", nil, token)
+
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+}
+
+func TestGetDepartmentByID(t *testing.T) {
+	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	tenantID := uuid.New()
+	departmentID := uuid.New()
+	uc := &fakeOrgUseCase{department: &domain.Department{
+		ID: departmentID, TenantID: tenantID, Name: "Platform", Code: "PLAT",
+		UnitType: domain.DepartmentUnitTypeDepartment, CreatedAt: now, UpdatedAt: now,
+	}}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/departments/"+departmentID.String(), nil, token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].(map[string]any)
+	assert.Equal(t, "Platform", data["name"])
+	assert.Equal(t, "PLAT", data["code"])
+	assert.Equal(t, departmentID, uc.gotDepartmentID)
+}
+
+func TestGetDepartmentByIDNotFound(t *testing.T) {
+	uc := &fakeOrgUseCase{getDeptErr: domain.ErrDepartmentNotFound}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/departments/"+uuid.New().String(), nil, token)
+
+	require.Equal(t, http.StatusNotFound, recorder.Code)
+}
+
+func TestGetDepartmentGroups(t *testing.T) {
+	departmentID := uuid.New()
+	uc := &fakeOrgUseCase{departmentGroups: []*domain.CorporateGroup{{
+		ID: uuid.New(), Name: "Holding", Description: ptrString("Grupo principal"),
+	}}}
+	router, token, _ := orgTestRouter(t, uc, &fakeMergeUseCase{})
+
+	recorder := requestWithToken(router, http.MethodGet, "/api/v1/departments/"+departmentID.String()+"/groups", nil, token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].([]any)
+	require.Len(t, data, 1)
+	assert.Equal(t, "Holding", data[0].(map[string]any)["name"])
+	assert.Equal(t, departmentID, uc.gotDepartmentID)
+}
+
+func ptrString(value string) *string { return &value }

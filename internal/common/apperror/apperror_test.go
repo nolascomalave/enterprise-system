@@ -80,3 +80,13 @@ func TestUnwrapPreservesSentinel(t *testing.T) {
 
 	assert.ErrorIs(t, err, sentinel)
 }
+
+func TestNewConflict(t *testing.T) {
+	cause := errors.New("duplicate key")
+	err := NewConflict("tenant_slug_taken", "El slug ya está en uso", cause)
+
+	assert.Equal(t, TypeConflict, err.Type)
+	assert.Equal(t, "tenant_slug_taken", err.Code)
+	assert.Equal(t, "El slug ya está en uso", err.Message)
+	assert.ErrorIs(t, err, cause)
+}

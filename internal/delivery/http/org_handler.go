@@ -18,9 +18,12 @@ import (
 type OrgStructureUseCase interface {
 	CreateJob(ctx context.Context, in usecase.CreateJobInput) (*domain.Job, error)
 	ListJobs(ctx context.Context) ([]*domain.Job, error)
+	ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error)
 	UpdateJob(ctx context.Context, in usecase.UpdateJobInput) (*domain.Job, error)
 
 	CreateDepartment(ctx context.Context, in usecase.CreateDepartmentInput) (*domain.Department, error)
+	GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error)
+	GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error)
 	ListDepartments(ctx context.Context) ([]*domain.Department, error)
 
 	CreateCorporateGroup(ctx context.Context, in usecase.CreateCorporateGroupInput) (*domain.CorporateGroup, error)
@@ -28,6 +31,7 @@ type OrgStructureUseCase interface {
 	AssignDepartmentToGroup(ctx context.Context, in usecase.AssignDepartmentToGroupInput) error
 
 	CreateEmployee(ctx context.Context, in usecase.CreateEmployeeInput) (*domain.Employee, error)
+	GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error)
 	ListEmployees(ctx context.Context) ([]*domain.Employee, error)
 }
 
@@ -69,8 +73,8 @@ func (h *OrgHandler) CreateJob(c *gin.Context) {
 		return
 	}
 	var request dto.CreateJobRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	familyID, err := parseRequiredUUID(request.JobFamilyID, "job_family_id")
@@ -121,6 +125,29 @@ func (h *OrgHandler) ListJobs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": dto.NewJobListResponse(jobs)})
 }
 
+// ListJobFamilies godoc
+// @Summary      List job families
+// @Description  Lists job families for the authenticated tenant.
+// @Tags         Jobs
+// @Produce      json
+// @Security     BearerAuth
+// @Param        X-App-Client-ID header string true "Client application UUID"
+// @Success      200 {object} dto.JobFamilyListEnvelope
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /job-families [get]
+func (h *OrgHandler) ListJobFamilies(c *gin.Context) {
+	if _, ok := h.session(c); !ok {
+		return
+	}
+	families, err := h.uc.ListJobFamilies(c.Request.Context())
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.JobFamilyListEnvelope{Data: dto.NewJobFamilyListResponse(families)})
+}
+
 // UpdateJob godoc
 // @Summary      Update a job
 // @Tags         Jobs
@@ -146,8 +173,8 @@ func (h *OrgHandler) UpdateJob(c *gin.Context) {
 		return
 	}
 	var request dto.UpdateJobRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	familyID, err := parseRequiredUUID(request.JobFamilyID, "job_family_id")
@@ -196,8 +223,8 @@ func (h *OrgHandler) CreateDepartment(c *gin.Context) {
 		return
 	}
 	var request dto.CreateDepartmentRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	parentID, err := parseOptionalUUID(request.ParentDepartmentID, "parent_department_id")
@@ -220,6 +247,70 @@ func (h *OrgHandler) CreateDepartment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"data": dto.NewDepartmentResponse(department)})
+}
+
+// GetDepartmentByID godoc
+// @Summary      Get a department by ID
+// @Description  Returns an active department from the authenticated tenant.
+// @Tags         Departments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Department UUID"
+// @Success      200 {object} dto.DepartmentEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /departments/{id} [get]
+func (h *OrgHandler) GetDepartmentByID(c *gin.Context) {
+	departmentID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_department_id", "invalid department id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	department, err := h.uc.GetDepartmentByID(c.Request.Context(), sc.TenantID, departmentID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.DepartmentEnvelope{Data: dto.NewDepartmentResponse(department)})
+}
+
+// GetDepartmentGroups godoc
+// @Summary      List corporate groups assigned to a department
+// @Description  Returns the active corporate groups linked to the department.
+// @Tags         Departments
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Department UUID"
+// @Success      200 {object} dto.DepartmentGroupListEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /departments/{id}/groups [get]
+func (h *OrgHandler) GetDepartmentGroups(c *gin.Context) {
+	departmentID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_department_id", "invalid department id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	groups, err := h.uc.GetDepartmentGroups(c.Request.Context(), sc.TenantID, departmentID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.DepartmentGroupListEnvelope{
+		Data: dto.NewDepartmentGroupListResponse(groups),
+	})
 }
 
 // ListDepartments godoc
@@ -271,8 +362,8 @@ func (h *OrgHandler) CreateCorporateGroup(c *gin.Context) {
 		return
 	}
 	var request dto.CreateCorporateGroupRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	group, err := h.uc.CreateCorporateGroup(c.Request.Context(), usecase.CreateCorporateGroupInput{
@@ -336,8 +427,8 @@ func (h *OrgHandler) AssignDepartmentToGroup(c *gin.Context) {
 		return
 	}
 	var request dto.AssignDepartmentToGroupRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	groupID, err := uuid.Parse(strings.TrimSpace(request.CorporateGroupID))
@@ -374,8 +465,8 @@ func (h *OrgHandler) CreateEmployee(c *gin.Context) {
 		return
 	}
 	var request dto.CreateEmployeeRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	partyID, err := parseRequiredUUID(request.PartyID, "party_id")
@@ -412,6 +503,37 @@ func (h *OrgHandler) CreateEmployee(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"data": dto.NewEmployeeResponse(employee)})
+}
+
+// GetEmployeeByID godoc
+// @Summary      Get an employee by ID
+// @Description  Returns an active employee from the authenticated tenant.
+// @Tags         Employees
+// @Produce      json
+// @Security     BearerAuth
+// @Param        id path string true "Employee party UUID"
+// @Success      200 {object} dto.EmployeeEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /employees/{id} [get]
+func (h *OrgHandler) GetEmployeeByID(c *gin.Context) {
+	employeeID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.Error(apperror.NewValidation("invalid_employee_id", "invalid employee id", err))
+		return
+	}
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	employee, err := h.uc.GetEmployeeByID(c.Request.Context(), sc.TenantID, employeeID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.EmployeeEnvelope{Data: dto.NewEmployeeResponse(employee)})
 }
 
 // ListEmployees godoc

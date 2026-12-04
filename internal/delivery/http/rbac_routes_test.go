@@ -60,3 +60,43 @@ func TestClientApplicationsListRouteUsesSettingsRead(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "settings:read", function)
 }
+
+func TestPartyUpdateRouteUsesPartyWrite(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodPut, "/api/v1/parties/:id")
+	require.True(t, ok)
+	require.Equal(t, "party:write", function)
+}
+
+func TestJobFamilyListRouteUsesOrgRead(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodGet, "/api/v1/job-families")
+	require.True(t, ok)
+	require.Equal(t, "org:read", function)
+}
+
+func TestEmployeeGetByIDRouteUsesOrgRead(t *testing.T) {
+	function, ok := requiredRBACFunction(http.MethodGet, "/api/v1/employees/:id")
+	require.True(t, ok)
+	require.Equal(t, "org:read", function)
+}
+
+func TestDepartmentDetailAndGroupsRoutesUseOrgRead(t *testing.T) {
+	for _, path := range []string{
+		"/api/v1/departments/:id",
+		"/api/v1/departments/:id/groups",
+	} {
+		function, ok := requiredRBACFunction(http.MethodGet, path)
+		require.True(t, ok, path)
+		require.Equal(t, "org:read", function, path)
+	}
+}
+
+func TestTenantRelationshipReadRoutesUseOrgRead(t *testing.T) {
+	for _, path := range []string{
+		"/api/v1/tenant-relationships",
+		"/api/v1/tenant-relationships/:id",
+	} {
+		function, ok := requiredRBACFunction(http.MethodGet, path)
+		require.True(t, ok, path)
+		require.Equal(t, "org:read", function, path)
+	}
+}

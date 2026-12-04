@@ -46,8 +46,8 @@ func (h *OAuthHandler) CreateClientApplication(c *gin.Context) {
 		return
 	}
 	var request dto.CreateClientApplicationRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	created, err := h.uc.Create(c.Request.Context(), usecase.CreateClientApplicationInput{
@@ -80,8 +80,8 @@ func (h *OAuthHandler) CreateClientApplication(c *gin.Context) {
 // @Router       /client-applications/first-party [post]
 func (h *OAuthHandler) CreateFirstPartyApplication(c *gin.Context) {
 	var request dto.CreateFirstPartyApplicationRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	var tenantID *uuid.UUID
@@ -136,8 +136,8 @@ func (h *OAuthHandler) PlatformStatus(c *gin.Context) {
 // @Router       /oauth/token [post]
 func (h *OAuthHandler) Token(c *gin.Context) {
 	var request dto.ClientCredentialsRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	token, err := h.uc.IssueToken(c.Request.Context(),

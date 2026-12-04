@@ -92,6 +92,16 @@ func CanceledAt(v time.Time) predicate.TenantRelationship {
 	return predicate.TenantRelationship(sql.FieldEQ(FieldCanceledAt, v))
 }
 
+// RevokedAt applies equality check predicate on the "revoked_at" field. It's identical to RevokedAtEQ.
+func RevokedAt(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldEQ(FieldRevokedAt, v))
+}
+
+// RevocationReason applies equality check predicate on the "revocation_reason" field. It's identical to RevocationReasonEQ.
+func RevocationReason(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldEQ(FieldRevocationReason, v))
+}
+
 // EndsAt applies equality check predicate on the "ends_at" field. It's identical to EndsAtEQ.
 func EndsAt(v time.Time) predicate.TenantRelationship {
 	return predicate.TenantRelationship(sql.FieldEQ(FieldEndsAt, v))
@@ -465,6 +475,131 @@ func CanceledAtIsNil() predicate.TenantRelationship {
 // CanceledAtNotNil applies the NotNil predicate on the "canceled_at" field.
 func CanceledAtNotNil() predicate.TenantRelationship {
 	return predicate.TenantRelationship(sql.FieldNotNull(FieldCanceledAt))
+}
+
+// RevokedAtEQ applies the EQ predicate on the "revoked_at" field.
+func RevokedAtEQ(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldEQ(FieldRevokedAt, v))
+}
+
+// RevokedAtNEQ applies the NEQ predicate on the "revoked_at" field.
+func RevokedAtNEQ(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNEQ(FieldRevokedAt, v))
+}
+
+// RevokedAtIn applies the In predicate on the "revoked_at" field.
+func RevokedAtIn(vs ...time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldIn(FieldRevokedAt, vs...))
+}
+
+// RevokedAtNotIn applies the NotIn predicate on the "revoked_at" field.
+func RevokedAtNotIn(vs ...time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNotIn(FieldRevokedAt, vs...))
+}
+
+// RevokedAtGT applies the GT predicate on the "revoked_at" field.
+func RevokedAtGT(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldGT(FieldRevokedAt, v))
+}
+
+// RevokedAtGTE applies the GTE predicate on the "revoked_at" field.
+func RevokedAtGTE(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldGTE(FieldRevokedAt, v))
+}
+
+// RevokedAtLT applies the LT predicate on the "revoked_at" field.
+func RevokedAtLT(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldLT(FieldRevokedAt, v))
+}
+
+// RevokedAtLTE applies the LTE predicate on the "revoked_at" field.
+func RevokedAtLTE(v time.Time) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldLTE(FieldRevokedAt, v))
+}
+
+// RevokedAtIsNil applies the IsNil predicate on the "revoked_at" field.
+func RevokedAtIsNil() predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldIsNull(FieldRevokedAt))
+}
+
+// RevokedAtNotNil applies the NotNil predicate on the "revoked_at" field.
+func RevokedAtNotNil() predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNotNull(FieldRevokedAt))
+}
+
+// RevocationReasonEQ applies the EQ predicate on the "revocation_reason" field.
+func RevocationReasonEQ(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldEQ(FieldRevocationReason, v))
+}
+
+// RevocationReasonNEQ applies the NEQ predicate on the "revocation_reason" field.
+func RevocationReasonNEQ(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNEQ(FieldRevocationReason, v))
+}
+
+// RevocationReasonIn applies the In predicate on the "revocation_reason" field.
+func RevocationReasonIn(vs ...string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldIn(FieldRevocationReason, vs...))
+}
+
+// RevocationReasonNotIn applies the NotIn predicate on the "revocation_reason" field.
+func RevocationReasonNotIn(vs ...string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNotIn(FieldRevocationReason, vs...))
+}
+
+// RevocationReasonGT applies the GT predicate on the "revocation_reason" field.
+func RevocationReasonGT(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldGT(FieldRevocationReason, v))
+}
+
+// RevocationReasonGTE applies the GTE predicate on the "revocation_reason" field.
+func RevocationReasonGTE(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldGTE(FieldRevocationReason, v))
+}
+
+// RevocationReasonLT applies the LT predicate on the "revocation_reason" field.
+func RevocationReasonLT(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldLT(FieldRevocationReason, v))
+}
+
+// RevocationReasonLTE applies the LTE predicate on the "revocation_reason" field.
+func RevocationReasonLTE(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldLTE(FieldRevocationReason, v))
+}
+
+// RevocationReasonContains applies the Contains predicate on the "revocation_reason" field.
+func RevocationReasonContains(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldContains(FieldRevocationReason, v))
+}
+
+// RevocationReasonHasPrefix applies the HasPrefix predicate on the "revocation_reason" field.
+func RevocationReasonHasPrefix(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldHasPrefix(FieldRevocationReason, v))
+}
+
+// RevocationReasonHasSuffix applies the HasSuffix predicate on the "revocation_reason" field.
+func RevocationReasonHasSuffix(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldHasSuffix(FieldRevocationReason, v))
+}
+
+// RevocationReasonIsNil applies the IsNil predicate on the "revocation_reason" field.
+func RevocationReasonIsNil() predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldIsNull(FieldRevocationReason))
+}
+
+// RevocationReasonNotNil applies the NotNil predicate on the "revocation_reason" field.
+func RevocationReasonNotNil() predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldNotNull(FieldRevocationReason))
+}
+
+// RevocationReasonEqualFold applies the EqualFold predicate on the "revocation_reason" field.
+func RevocationReasonEqualFold(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldEqualFold(FieldRevocationReason, v))
+}
+
+// RevocationReasonContainsFold applies the ContainsFold predicate on the "revocation_reason" field.
+func RevocationReasonContainsFold(v string) predicate.TenantRelationship {
+	return predicate.TenantRelationship(sql.FieldContainsFold(FieldRevocationReason, v))
 }
 
 // EndsAtEQ applies the EQ predicate on the "ends_at" field.

@@ -3,6 +3,7 @@ package usecase
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"testing"
 	"time"
 
@@ -20,6 +21,11 @@ type fakeTenantRelationshipRepo struct {
 	cancelInvitesCalls    int
 	markConsumedCalls     int
 	wouldCreateCycle      bool
+	relationshipDetails   []*domain.RelationshipDetail
+	listErr               error
+	getDetailErr          error
+	gotDetailTenant       uuid.UUID
+	gotDetailID           uuid.UUID
 }
 
 func newFakeTenantRelationshipRepo() *fakeTenantRelationshipRepo {
@@ -32,6 +38,26 @@ func newFakeTenantRelationshipRepo() *fakeTenantRelationshipRepo {
 
 func (r *fakeTenantRelationshipRepo) TenantActive(ctx context.Context, tenantID uuid.UUID) (bool, error) {
 	return r.active[tenantID], nil
+}
+
+func (r *fakeTenantRelationshipRepo) List(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error) {
+	if r.listErr != nil {
+		return nil, r.listErr
+	}
+	return r.relationshipDetails, nil
+}
+
+func (r *fakeTenantRelationshipRepo) GetByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error) {
+	r.gotDetailTenant, r.gotDetailID = tenantID, relationshipID
+	if r.getDetailErr != nil {
+		return nil, r.getDetailErr
+	}
+	for _, detail := range r.relationshipDetails {
+		if detail.ID == relationshipID {
+			return detail, nil
+		}
+	}
+	return nil, domain.ErrRelationshipNotFound
 }
 
 func (r *fakeTenantRelationshipRepo) CreateRelationship(ctx context.Context, relationship *domain.TenantRelationship) error {
@@ -449,12 +475,14 @@ func TestRevokeApprovedRelationship(t *testing.T) {
 	require.Equal(t, domain.RelationshipApproved, approved.Status)
 
 	revoked, err := service.RevokeApprovedRelationship(context.Background(), RevokeApprovedRelationshipInput{
-		RelationshipID: relationship.ID, HoldingID: holding,
+		RelationshipID: relationship.ID, HoldingID: holding, Reason: "Compliance review",
 	})
 
 	require.NoError(t, err)
-	assert.Equal(t, domain.RelationshipCanceled, revoked.Status)
-	require.NotNil(t, revoked.CanceledAt)
+	assert.Equal(t, domain.RelationshipRevoked, revoked.Status)
+	require.NotNil(t, revoked.RevokedAt)
+	assert.Equal(t, "Compliance review", revoked.RevocationReason)
+	assert.Nil(t, revoked.CanceledAt)
 }
 
 func TestRevokeApprovedRelationshipRejectsWrongTenant(t *testing.T) {
@@ -473,7 +501,7 @@ func TestRevokeApprovedRelationshipRejectsWrongTenant(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = service.RevokeApprovedRelationship(context.Background(), RevokeApprovedRelationshipInput{
-		RelationshipID: relationship.ID, HoldingID: subsidiary,
+		RelationshipID: relationship.ID, HoldingID: subsidiary, Reason: "Nope",
 	})
 
 	require.ErrorIs(t, err, domain.ErrUnauthorizedRelationshipAction)
@@ -573,4 +601,142 @@ func TestEmitInviteTokenRotatesActiveInvite(t *testing.T) {
 		}
 	}
 	assert.Equal(t, 1, active)
+}
+
+type fakeNotificationSender struct {
+	calls []notificationCall
+	err   error
+}
+
+type fakeTenantBinder struct{}
+
+func (fakeTenantBinder) BindTenant(ctx context.Context, tenantID, userID, sessionID uuid.UUID) context.Context {
+	return ctx
+}
+
+type notificationCall struct {
+	tenantID uuid.UUID
+	userID   uuid.UUID
+	typ      string
+	title    string
+	resource domain.NotificationResource
+}
+
+func (f *fakeNotificationSender) SendNotification(
+	ctx context.Context,
+	tenantID, userID uuid.UUID,
+	typ, title string,
+	resource domain.NotificationResource,
+) (*domain.Notification, error) {
+	f.calls = append(f.calls, notificationCall{
+		tenantID: tenantID, userID: userID, typ: typ, title: title, resource: resource,
+	})
+	return &domain.Notification{}, f.err
+}
+
+func TestStartPendingRelationshipNotifiesHolding(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	notifier := &fakeNotificationSender{}
+	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+
+	relationship := startPending(t, service, holding, subsidiary)
+
+	require.Len(t, notifier.calls, 1)
+	assert.Equal(t, holding, notifier.calls[0].tenantID)
+	assert.Equal(t, uuid.Nil, notifier.calls[0].userID)
+	assert.Equal(t, "RELATIONSHIP_REQUESTED", notifier.calls[0].typ)
+	assert.Equal(t, "tenant_relationship", notifier.calls[0].resource.Type)
+	assert.Equal(t, relationship.ID, notifier.calls[0].resource.ID)
+}
+
+func TestStartPendingRelationshipSucceedsWhenNotificationFails(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	notifier := &fakeNotificationSender{err: errors.New("notification store unavailable")}
+	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+
+	relationship, err := service.StartPendingRelationship(context.Background(), StartPendingRelationshipInput{
+		HoldingTenantID: holding, SubsidiaryTenantID: subsidiary,
+		RelationshipType: domain.RelationshipTypeSubsidiaryOf,
+	})
+
+	require.NoError(t, err)
+	require.NotNil(t, relationship)
+	require.Len(t, notifier.calls, 1)
+}
+
+func TestEmitInviteTokenNotifiesSubsidiary(t *testing.T) {
+	service, repo, _ := tenantRelationshipService(t)
+	holding, subsidiary := uuid.New(), uuid.New()
+	repo.active[holding] = true
+	repo.active[subsidiary] = true
+	relationship := startPending(t, service, holding, subsidiary)
+	notifier := &fakeNotificationSender{}
+	service.SetNotifier(notifier)
+	service.SetTenantBinder(fakeTenantBinder{})
+
+	result, err := service.EmitInviteToken(context.Background(), EmitInviteTokenInput{
+		RelationshipID: relationship.ID, HoldingID: holding,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, notifier.calls, 1)
+	assert.Equal(t, subsidiary, notifier.calls[0].tenantID)
+	assert.Equal(t, uuid.Nil, notifier.calls[0].userID)
+	assert.Equal(t, "RELATIONSHIP_INVITE", notifier.calls[0].typ)
+	assert.Equal(t, "tenant_relationship_invite", notifier.calls[0].resource.Type)
+	assert.Equal(t, result.Invite.ID, notifier.calls[0].resource.ID)
+}
+
+func TestListRelationships(t *testing.T) {
+	repo := newFakeTenantRelationshipRepo()
+	service, _, _ := tenantRelationshipService(t)
+	service.repo = repo
+	tenantID := uuid.New()
+	repo.relationshipDetails = []*domain.RelationshipDetail{
+		{TenantRelationship: domain.TenantRelationship{ID: uuid.New(), TenantIDHolding: tenantID}, HoldingName: "Holding"},
+	}
+
+	details, err := service.ListRelationships(context.Background(), tenantID)
+
+	require.NoError(t, err)
+	require.Len(t, details, 1)
+	assert.Equal(t, "Holding", details[0].HoldingName)
+}
+
+func TestGetRelationshipByID(t *testing.T) {
+	repo := newFakeTenantRelationshipRepo()
+	service, _, _ := tenantRelationshipService(t)
+	service.repo = repo
+	tenantID, relationshipID := uuid.New(), uuid.New()
+	repo.relationshipDetails = []*domain.RelationshipDetail{{
+		TenantRelationship: domain.TenantRelationship{ID: relationshipID, TenantIDHolding: tenantID},
+		HoldingName:        "Holding",
+		SubsidiaryName:     "Subsidiary",
+	}}
+
+	detail, err := service.GetRelationshipByID(context.Background(), tenantID, relationshipID)
+
+	require.NoError(t, err)
+	require.NotNil(t, detail)
+	assert.Equal(t, "Holding", detail.HoldingName)
+	assert.Equal(t, tenantID, repo.gotDetailTenant)
+	assert.Equal(t, relationshipID, repo.gotDetailID)
+}
+
+func TestGetRelationshipByIDNotFound(t *testing.T) {
+	repo := newFakeTenantRelationshipRepo()
+	service, _, _ := tenantRelationshipService(t)
+	service.repo = repo
+
+	_, err := service.GetRelationshipByID(context.Background(), uuid.New(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrRelationshipNotFound)
 }

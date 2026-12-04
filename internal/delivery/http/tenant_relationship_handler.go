@@ -2,8 +2,6 @@ package http
 
 import (
 	"context"
-	"errors"
-	"io"
 	"net/http"
 
 	"enterprise-system/internal/common/apperror"
@@ -23,6 +21,8 @@ type TenantRelationshipUseCase interface {
 	RejectRelationship(ctx context.Context, input usecase.RejectRelationshipInput) (*domain.TenantRelationship, error)
 	CancelPendingRelationship(ctx context.Context, input usecase.CancelPendingRelationshipInput) (*domain.TenantRelationship, error)
 	RevokeApprovedRelationship(ctx context.Context, input usecase.RevokeApprovedRelationshipInput) (*domain.TenantRelationship, error)
+	ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error)
+	GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error)
 }
 
 type TenantRelationshipHandler struct {
@@ -31,6 +31,35 @@ type TenantRelationshipHandler struct {
 
 func NewTenantRelationshipHandler(uc TenantRelationshipUseCase) *TenantRelationshipHandler {
 	return &TenantRelationshipHandler{uc: uc}
+}
+
+func relationshipDetailResponse(detail *domain.RelationshipDetail) dto.RelationshipDetailResponse {
+	if detail == nil {
+		return dto.RelationshipDetailResponse{}
+	}
+	response := dto.RelationshipDetailResponse{
+		ID:                 detail.ID.String(),
+		HoldingTenantID:    detail.TenantIDHolding.String(),
+		HoldingName:        detail.HoldingName,
+		SubsidiaryTenantID: detail.TenantIDSubsidiary.String(),
+		SubsidiaryName:     detail.SubsidiaryName,
+		Status:             string(detail.Status),
+		RelationshipType:   detail.RelationshipType,
+		RequestedAt:        detail.RequestedAt,
+		ApprovedAt:         detail.ApprovedAt,
+		RejectedAt:         detail.RejectedAt,
+		RevokedAt:          detail.RevokedAt,
+		RevocationReason:   detail.RevocationReason,
+		TokenEmittedAt:     detail.TokenEmittedAt,
+		EndsAt:             detail.EndsAt,
+	}
+	switch detail.Status {
+	case domain.RelationshipRejected:
+		response.RejectionReason = detail.RejectionReason
+	case domain.RelationshipCanceled:
+		response.CancellationReason = detail.RejectionReason
+	}
+	return response
 }
 
 func (h *TenantRelationshipHandler) session(c *gin.Context) (enttenant.SessionContext, bool) {
@@ -53,8 +82,10 @@ func relationshipResponse(r *domain.TenantRelationship) dto.TenantRelationshipRe
 		ApprovedAt:         r.ApprovedAt,
 		RejectedAt:         r.RejectedAt,
 		CanceledAt:         r.CanceledAt,
+		RevokedAt:          r.RevokedAt,
 		EndsAt:             r.EndsAt,
 		RejectionReason:    r.RejectionReason,
+		RevocationReason:   r.RevocationReason,
 	}
 }
 
@@ -79,8 +110,8 @@ func (h *TenantRelationshipHandler) Initiate(c *gin.Context) {
 		return
 	}
 	var request dto.InitiateRelationshipRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	holdingID, err := uuid.Parse(request.HoldingTenantID)
@@ -158,8 +189,8 @@ func (h *TenantRelationshipHandler) ConsumeToken(c *gin.Context) {
 		return
 	}
 	var request dto.ConsumeInviteTokenRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.ConsumeInviteToken(c.Request.Context(), usecase.ConsumeInviteTokenInput{
@@ -199,8 +230,8 @@ func (h *TenantRelationshipHandler) Reject(c *gin.Context) {
 		return
 	}
 	var request dto.RelationshipReasonRequest
-	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
-		c.Error(badRequestError(err))
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.RejectRelationship(c.Request.Context(), usecase.RejectRelationshipInput{
@@ -241,8 +272,8 @@ func (h *TenantRelationshipHandler) Cancel(c *gin.Context) {
 		return
 	}
 	var request dto.RelationshipReasonRequest
-	if err := c.ShouldBindJSON(&request); err != nil && !errors.Is(err, io.EOF) {
-		c.Error(badRequestError(err))
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	relationship, err := h.uc.CancelPendingRelationship(c.Request.Context(), usecase.CancelPendingRelationshipInput{
@@ -265,6 +296,7 @@ func (h *TenantRelationshipHandler) Cancel(c *gin.Context) {
 // @Security     BearerAuth
 // @Param        X-App-Client-ID header string true "Client application UUID"
 // @Param        id path string true "Relationship UUID"
+// @Param        request body dto.RelationshipReasonRequest false "Revocation reason"
 // @Success      200 {object} dto.TenantRelationshipEnvelope
 // @Failure      400 {object} dto.ErrorResponse
 // @Failure      401 {object} dto.ErrorResponse
@@ -280,13 +312,79 @@ func (h *TenantRelationshipHandler) Revoke(c *gin.Context) {
 		c.Error(apperror.NewValidation("invalid_relationship_id", "invalid relationship id", err))
 		return
 	}
+	var request dto.RelationshipReasonRequest
+	if err := BindOptionalAndValidate(c, &request); err != nil {
+		c.Error(err)
+		return
+	}
 	relationship, err := h.uc.RevokeApprovedRelationship(c.Request.Context(), usecase.RevokeApprovedRelationshipInput{
 		RelationshipID: relationshipID,
 		HoldingID:      sc.TenantID,
+		Reason:         request.Reason,
 	})
 	if err != nil {
 		c.Error(err)
 		return
 	}
 	c.JSON(http.StatusOK, dto.TenantRelationshipEnvelope{Data: relationshipResponse(relationship)})
+}
+
+// ListRelationships godoc
+// @Summary      List tenant relationships
+// @Description  Lists relationships where the authenticated tenant is holding or subsidiary.
+// @Tags         Tenant Relationships
+// @Produce      json
+// @Security     BearerAuth
+// @Param        X-App-Client-ID header string true "Client application UUID"
+// @Success      200 {object} dto.RelationshipDetailListEnvelope
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /tenant-relationships [get]
+func (h *TenantRelationshipHandler) ListRelationships(c *gin.Context) {
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	details, err := h.uc.ListRelationships(c.Request.Context(), sc.TenantID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	response := make([]dto.RelationshipDetailResponse, 0, len(details))
+	for _, detail := range details {
+		response = append(response, relationshipDetailResponse(detail))
+	}
+	c.JSON(http.StatusOK, dto.RelationshipDetailListEnvelope{Data: response})
+}
+
+// GetRelationshipByID godoc
+// @Summary      Get a tenant relationship
+// @Description  Returns a relationship where the authenticated tenant is holding or subsidiary.
+// @Tags         Tenant Relationships
+// @Produce      json
+// @Security     BearerAuth
+// @Param        X-App-Client-ID header string true "Client application UUID"
+// @Param        id path string true "Relationship UUID"
+// @Success      200 {object} dto.RelationshipDetailEnvelope
+// @Failure      400 {object} dto.ErrorResponse
+// @Failure      401 {object} dto.ErrorResponse
+// @Failure      404 {object} dto.ErrorResponse
+// @Failure      500 {object} dto.ErrorResponse
+// @Router       /tenant-relationships/{id} [get]
+func (h *TenantRelationshipHandler) GetRelationshipByID(c *gin.Context) {
+	sc, ok := h.session(c)
+	if !ok {
+		return
+	}
+	relationshipID, err := uuid.Parse(c.Param("id"))
+	if err != nil || relationshipID == uuid.Nil {
+		c.Error(apperror.NewValidation("invalid_relationship_id", "invalid relationship id", err))
+		return
+	}
+	detail, err := h.uc.GetRelationshipByID(c.Request.Context(), sc.TenantID, relationshipID)
+	if err != nil {
+		c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.RelationshipDetailEnvelope{Data: relationshipDetailResponse(detail)})
 }

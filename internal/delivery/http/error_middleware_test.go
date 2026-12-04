@@ -63,6 +63,13 @@ func TestErrorMiddlewareMapsAppErrorTypes(t *testing.T) {
 			wantMessage: "invalid party",
 		},
 		{
+			name:        "conflict",
+			err:         apperror.NewConflict("tenant_slug_taken", "El slug ya está en uso", cause),
+			wantStatus:  http.StatusConflict,
+			wantCode:    "tenant_slug_taken",
+			wantMessage: "El slug ya está en uso",
+		},
+		{
 			name:        "unauthorized",
 			err:         apperror.NewUnauthorized("unauthorized", "unauthorized", cause),
 			wantStatus:  http.StatusUnauthorized,

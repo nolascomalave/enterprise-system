@@ -34,6 +34,10 @@ type TenantRelationship struct {
 	RejectedAt *time.Time `json:"rejected_at,omitempty"`
 	// CanceledAt holds the value of the "canceled_at" field.
 	CanceledAt *time.Time `json:"canceled_at,omitempty"`
+	// RevokedAt holds the value of the "revoked_at" field.
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	// RevocationReason holds the value of the "revocation_reason" field.
+	RevocationReason *string `json:"revocation_reason,omitempty"`
 	// EndsAt holds the value of the "ends_at" field.
 	EndsAt *time.Time `json:"ends_at,omitempty"`
 	// RejectionReason holds the value of the "rejection_reason" field.
@@ -82,9 +86,9 @@ func (*TenantRelationship) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case tenantrelationship.FieldRelationshipType, tenantrelationship.FieldStatus, tenantrelationship.FieldRejectionReason:
+		case tenantrelationship.FieldRelationshipType, tenantrelationship.FieldStatus, tenantrelationship.FieldRevocationReason, tenantrelationship.FieldRejectionReason:
 			values[i] = new(sql.NullString)
-		case tenantrelationship.FieldRequestedAt, tenantrelationship.FieldApprovedAt, tenantrelationship.FieldRejectedAt, tenantrelationship.FieldCanceledAt, tenantrelationship.FieldEndsAt, tenantrelationship.FieldCreatedAt, tenantrelationship.FieldUpdatedAt:
+		case tenantrelationship.FieldRequestedAt, tenantrelationship.FieldApprovedAt, tenantrelationship.FieldRejectedAt, tenantrelationship.FieldCanceledAt, tenantrelationship.FieldRevokedAt, tenantrelationship.FieldEndsAt, tenantrelationship.FieldCreatedAt, tenantrelationship.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		case tenantrelationship.FieldID, tenantrelationship.FieldTenantIDHolding, tenantrelationship.FieldTenantIDSubsidiary:
 			values[i] = new(uuid.UUID)
@@ -159,6 +163,20 @@ func (_m *TenantRelationship) assignValues(columns []string, values []any) error
 			} else if value.Valid {
 				_m.CanceledAt = new(time.Time)
 				*_m.CanceledAt = value.Time
+			}
+		case tenantrelationship.FieldRevokedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field revoked_at", values[i])
+			} else if value.Valid {
+				_m.RevokedAt = new(time.Time)
+				*_m.RevokedAt = value.Time
+			}
+		case tenantrelationship.FieldRevocationReason:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field revocation_reason", values[i])
+			} else if value.Valid {
+				_m.RevocationReason = new(string)
+				*_m.RevocationReason = value.String
 			}
 		case tenantrelationship.FieldEndsAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -259,6 +277,16 @@ func (_m *TenantRelationship) String() string {
 	if v := _m.CanceledAt; v != nil {
 		builder.WriteString("canceled_at=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.RevokedAt; v != nil {
+		builder.WriteString("revoked_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.RevocationReason; v != nil {
+		builder.WriteString("revocation_reason=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	if v := _m.EndsAt; v != nil {

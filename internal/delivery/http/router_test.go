@@ -32,7 +32,9 @@ type fakePartyUseCase struct {
 	createErr    error
 	getErr       error
 	listErr      error
+	updateErr    error
 	createInput  usecase.CreatePartyInput
+	updateInput  usecase.UpdatePartyInput
 	gotTenant    uuid.UUID
 	gotPartyID   uuid.UUID
 	gotSession   enttenant.SessionContext
@@ -54,6 +56,20 @@ func (f *fakePartyUseCase) Get(ctx context.Context, tenantID, partyID uuid.UUID)
 	f.gotSession, f.gotSessionOK = enttenant.SessionContextFrom(ctx)
 	if f.getErr != nil {
 		return nil, f.getErr
+	}
+	return f.detail, nil
+}
+
+func (f *fakePartyUseCase) Update(ctx context.Context, in usecase.UpdatePartyInput) (*domain.PartyDetail, error) {
+	f.updateInput = in
+	f.gotTenant = in.TenantID
+	f.gotPartyID = in.PartyID
+	f.gotSession, f.gotSessionOK = enttenant.SessionContextFrom(ctx)
+	if f.updateErr != nil {
+		return nil, f.updateErr
+	}
+	if f.detail != nil && f.detail.Party != nil {
+		f.detail.Party.DisplayName = in.DisplayName
 	}
 	return f.detail, nil
 }
@@ -182,7 +198,9 @@ func TestCreatePartyInvalidBody(t *testing.T) {
 
 	assert.Equal(t, http.StatusBadRequest, recorder.Code)
 	body := decodeBody(t, recorder)
-	assert.Equal(t, "bad_request", body["code"])
+	assert.Equal(t, "validation_failed", body["code"])
+	details := body["details"].(map[string]any)
+	assert.Contains(t, details, "party_type")
 }
 
 func TestGetParty(t *testing.T) {
@@ -380,4 +398,39 @@ func TestClientApplicationsListRouteUsesRBAC(t *testing.T) {
 		nil, token, uuid.New().String())
 	require.Equal(t, http.StatusOK, recorder.Code)
 	assert.Equal(t, tenantID, apps.tenantID)
+}
+
+func TestUpdateParty(t *testing.T) {
+	tenantID, partyID := uuid.New(), uuid.New()
+	detail := testPartyDetail(tenantID)
+	detail.Party.ID = partyID
+	uc := &fakePartyUseCase{detail: detail}
+	manager := testAuthManager(t)
+	router := NewRouter(Dependencies{PartyUseCase: uc, TokenManager: manager})
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+
+	recorder := requestWithToken(router, http.MethodPut, "/api/v1/parties/"+partyID.String(),
+		[]byte(`{"display_name":"Jane Smith","person_profile":{"first_name":"Janet","last_name":"Smith"}}`), token)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, tenantID, uc.updateInput.TenantID)
+	assert.Equal(t, partyID, uc.updateInput.PartyID)
+	assert.Equal(t, "Jane Smith", uc.updateInput.DisplayName)
+	require.NotNil(t, uc.updateInput.Person)
+	assert.Equal(t, "Janet", uc.updateInput.Person.FirstName)
+	data := decodeBody(t, recorder)["data"].(map[string]any)
+	assert.Equal(t, "Jane Smith", data["display_name"])
+}
+
+func TestUpdatePartyRejectsMergedParty(t *testing.T) {
+	tenantID, partyID := uuid.New(), uuid.New()
+	uc := &fakePartyUseCase{updateErr: domain.ErrPartyMerged}
+	manager := testAuthManager(t)
+	router := NewRouter(Dependencies{PartyUseCase: uc, TokenManager: manager})
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+
+	recorder := requestWithToken(router, http.MethodPut, "/api/v1/parties/"+partyID.String(),
+		[]byte(`{"display_name":"Nope"}`), token)
+
+	require.Equal(t, http.StatusConflict, recorder.Code)
 }

@@ -65,6 +65,31 @@ func TestCreateClientApplicationHandler(t *testing.T) {
 	assert.Equal(t, "plain-secret-once", body["client_secret"])
 }
 
+func TestCreateClientApplicationTenantEndpointForcesTenantScope(t *testing.T) {
+	manager := testAuthManager(t)
+	tenantID := uuid.New()
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+	applicationTenant := tenantID
+	uc := &fakeOAuthUseCase{created: &usecase.CreatedClientApplication{
+		Application: &domain.ClientApplication{
+			ID: uuid.New(), TenantID: &applicationTenant, Name: "Tenant App", ClientID: "client-tenant",
+			Scopes: []string{"parties:read"}, ClientType: domain.ClientTypeThirdParty,
+			ApplicationScope: domain.ApplicationScopeTenantSpecific, IsActive: true,
+		},
+		ClientSecret: "secret-once",
+	}}
+	router := NewRouter(Dependencies{OAuthUseCase: uc, TokenManager: manager})
+
+	recorder := requestWithToken(router, http.MethodPost, "/api/v1/client-applications",
+		[]byte(`{"name":"Tenant App","scopes":["parties:read"],"application_scope":"PLATFORM"}`), token)
+
+	require.Equal(t, http.StatusCreated, recorder.Code)
+	require.NotNil(t, uc.createInput.TenantID)
+	assert.Equal(t, tenantID, *uc.createInput.TenantID)
+	assert.Equal(t, domain.ClientTypeThirdParty, uc.createInput.ClientType)
+	assert.Equal(t, domain.ApplicationScopeTenantSpecific, uc.createInput.ApplicationScope)
+}
+
 func TestOAuthTokenHandler(t *testing.T) {
 	uc := &fakeOAuthUseCase{token: &usecase.ClientToken{
 		AccessToken: "jwt-token", ExpiresIn: 300, Scopes: []string{"parties:read", "org:read"},

@@ -34,6 +34,9 @@ func (TenantRelationshipInvite) Fields() []ent.Field {
 		field.Bytes("token_hash").
 			NotEmpty(),
 		field.Time("expires_at"),
+		field.Time("issued_at").
+			Default(time.Now).
+			Annotations(entsql.DefaultExpr("now()")),
 		field.Time("consumed_at").
 			Optional().
 			Nillable(),

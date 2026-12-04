@@ -65,6 +65,20 @@ func (_u *TenantRelationshipInviteUpdate) SetNillableExpiresAt(v *time.Time) *Te
 	return _u
 }
 
+// SetIssuedAt sets the "issued_at" field.
+func (_u *TenantRelationshipInviteUpdate) SetIssuedAt(v time.Time) *TenantRelationshipInviteUpdate {
+	_u.mutation.SetIssuedAt(v)
+	return _u
+}
+
+// SetNillableIssuedAt sets the "issued_at" field if the given value is not nil.
+func (_u *TenantRelationshipInviteUpdate) SetNillableIssuedAt(v *time.Time) *TenantRelationshipInviteUpdate {
+	if v != nil {
+		_u.SetIssuedAt(*v)
+	}
+	return _u
+}
+
 // SetConsumedAt sets the "consumed_at" field.
 func (_u *TenantRelationshipInviteUpdate) SetConsumedAt(v time.Time) *TenantRelationshipInviteUpdate {
 	_u.mutation.SetConsumedAt(v)
@@ -214,6 +228,9 @@ func (_u *TenantRelationshipInviteUpdate) sqlSave(ctx context.Context) (_node in
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldExpiresAt, field.TypeTime, value)
 	}
+	if value, ok := _u.mutation.IssuedAt(); ok {
+		_spec.SetField(tenantrelationshipinvite.FieldIssuedAt, field.TypeTime, value)
+	}
 	if value, ok := _u.mutation.ConsumedAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldConsumedAt, field.TypeTime, value)
 	}
@@ -318,6 +335,20 @@ func (_u *TenantRelationshipInviteUpdateOne) SetExpiresAt(v time.Time) *TenantRe
 func (_u *TenantRelationshipInviteUpdateOne) SetNillableExpiresAt(v *time.Time) *TenantRelationshipInviteUpdateOne {
 	if v != nil {
 		_u.SetExpiresAt(*v)
+	}
+	return _u
+}
+
+// SetIssuedAt sets the "issued_at" field.
+func (_u *TenantRelationshipInviteUpdateOne) SetIssuedAt(v time.Time) *TenantRelationshipInviteUpdateOne {
+	_u.mutation.SetIssuedAt(v)
+	return _u
+}
+
+// SetNillableIssuedAt sets the "issued_at" field if the given value is not nil.
+func (_u *TenantRelationshipInviteUpdateOne) SetNillableIssuedAt(v *time.Time) *TenantRelationshipInviteUpdateOne {
+	if v != nil {
+		_u.SetIssuedAt(*v)
 	}
 	return _u
 }
@@ -500,6 +531,9 @@ func (_u *TenantRelationshipInviteUpdateOne) sqlSave(ctx context.Context) (_node
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldExpiresAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.IssuedAt(); ok {
+		_spec.SetField(tenantrelationshipinvite.FieldIssuedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.ConsumedAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldConsumedAt, field.TypeTime, value)

@@ -43,6 +43,20 @@ func (_c *TenantRelationshipInviteCreate) SetExpiresAt(v time.Time) *TenantRelat
 	return _c
 }
 
+// SetIssuedAt sets the "issued_at" field.
+func (_c *TenantRelationshipInviteCreate) SetIssuedAt(v time.Time) *TenantRelationshipInviteCreate {
+	_c.mutation.SetIssuedAt(v)
+	return _c
+}
+
+// SetNillableIssuedAt sets the "issued_at" field if the given value is not nil.
+func (_c *TenantRelationshipInviteCreate) SetNillableIssuedAt(v *time.Time) *TenantRelationshipInviteCreate {
+	if v != nil {
+		_c.SetIssuedAt(*v)
+	}
+	return _c
+}
+
 // SetConsumedAt sets the "consumed_at" field.
 func (_c *TenantRelationshipInviteCreate) SetConsumedAt(v time.Time) *TenantRelationshipInviteCreate {
 	_c.mutation.SetConsumedAt(v)
@@ -167,6 +181,10 @@ func (_c *TenantRelationshipInviteCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *TenantRelationshipInviteCreate) defaults() {
+	if _, ok := _c.mutation.IssuedAt(); !ok {
+		v := tenantrelationshipinvite.DefaultIssuedAt()
+		_c.mutation.SetIssuedAt(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := tenantrelationshipinvite.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -244,6 +262,10 @@ func (_c *TenantRelationshipInviteCreate) createSpec() (*TenantRelationshipInvit
 	if value, ok := _c.mutation.ExpiresAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldExpiresAt, field.TypeTime, value)
 		_node.ExpiresAt = value
+	}
+	if value, ok := _c.mutation.IssuedAt(); ok {
+		_spec.SetField(tenantrelationshipinvite.FieldIssuedAt, field.TypeTime, value)
+		_node.IssuedAt = value
 	}
 	if value, ok := _c.mutation.ConsumedAt(); ok {
 		_spec.SetField(tenantrelationshipinvite.FieldConsumedAt, field.TypeTime, value)
@@ -368,6 +390,18 @@ func (u *TenantRelationshipInviteUpsert) SetExpiresAt(v time.Time) *TenantRelati
 // UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
 func (u *TenantRelationshipInviteUpsert) UpdateExpiresAt() *TenantRelationshipInviteUpsert {
 	u.SetExcluded(tenantrelationshipinvite.FieldExpiresAt)
+	return u
+}
+
+// SetIssuedAt sets the "issued_at" field.
+func (u *TenantRelationshipInviteUpsert) SetIssuedAt(v time.Time) *TenantRelationshipInviteUpsert {
+	u.Set(tenantrelationshipinvite.FieldIssuedAt, v)
+	return u
+}
+
+// UpdateIssuedAt sets the "issued_at" field to the value that was provided on create.
+func (u *TenantRelationshipInviteUpsert) UpdateIssuedAt() *TenantRelationshipInviteUpsert {
+	u.SetExcluded(tenantrelationshipinvite.FieldIssuedAt)
 	return u
 }
 
@@ -527,6 +561,20 @@ func (u *TenantRelationshipInviteUpsertOne) SetExpiresAt(v time.Time) *TenantRel
 func (u *TenantRelationshipInviteUpsertOne) UpdateExpiresAt() *TenantRelationshipInviteUpsertOne {
 	return u.Update(func(s *TenantRelationshipInviteUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// SetIssuedAt sets the "issued_at" field.
+func (u *TenantRelationshipInviteUpsertOne) SetIssuedAt(v time.Time) *TenantRelationshipInviteUpsertOne {
+	return u.Update(func(s *TenantRelationshipInviteUpsert) {
+		s.SetIssuedAt(v)
+	})
+}
+
+// UpdateIssuedAt sets the "issued_at" field to the value that was provided on create.
+func (u *TenantRelationshipInviteUpsertOne) UpdateIssuedAt() *TenantRelationshipInviteUpsertOne {
+	return u.Update(func(s *TenantRelationshipInviteUpsert) {
+		s.UpdateIssuedAt()
 	})
 }
 
@@ -864,6 +912,20 @@ func (u *TenantRelationshipInviteUpsertBulk) SetExpiresAt(v time.Time) *TenantRe
 func (u *TenantRelationshipInviteUpsertBulk) UpdateExpiresAt() *TenantRelationshipInviteUpsertBulk {
 	return u.Update(func(s *TenantRelationshipInviteUpsert) {
 		s.UpdateExpiresAt()
+	})
+}
+
+// SetIssuedAt sets the "issued_at" field.
+func (u *TenantRelationshipInviteUpsertBulk) SetIssuedAt(v time.Time) *TenantRelationshipInviteUpsertBulk {
+	return u.Update(func(s *TenantRelationshipInviteUpsert) {
+		s.SetIssuedAt(v)
+	})
+}
+
+// UpdateIssuedAt sets the "issued_at" field to the value that was provided on create.
+func (u *TenantRelationshipInviteUpsertBulk) UpdateIssuedAt() *TenantRelationshipInviteUpsertBulk {
+	return u.Update(func(s *TenantRelationshipInviteUpsert) {
+		s.UpdateIssuedAt()
 	})
 }
 

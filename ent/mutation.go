@@ -34590,7 +34590,6 @@ type PartyContactMechanismValidityMutation struct {
 	op                             Op
 	typ                            string
 	id                             *uuid.UUID
-	party_id                       *uuid.UUID
 	contact_mechanism_id           *uuid.UUID
 	contact_type                   *partycontactmechanismvalidity.ContactType
 	is_primary                     *bool
@@ -34603,6 +34602,8 @@ type PartyContactMechanismValidityMutation struct {
 	clearedtenant                  bool
 	party_contact_mechanism        *uuid.UUID
 	clearedparty_contact_mechanism bool
+	party                          *uuid.UUID
+	clearedparty                   bool
 	done                           bool
 	oldValue                       func(context.Context) (*PartyContactMechanismValidity, error)
 	predicates                     []predicate.PartyContactMechanismValidity
@@ -34786,12 +34787,12 @@ func (m *PartyContactMechanismValidityMutation) ResetPartyContactMechanismID() {
 
 // SetPartyID sets the "party_id" field.
 func (m *PartyContactMechanismValidityMutation) SetPartyID(u uuid.UUID) {
-	m.party_id = &u
+	m.party = &u
 }
 
 // PartyID returns the value of the "party_id" field in the mutation.
 func (m *PartyContactMechanismValidityMutation) PartyID() (r uuid.UUID, exists bool) {
-	v := m.party_id
+	v := m.party
 	if v == nil {
 		return
 	}
@@ -34817,7 +34818,7 @@ func (m *PartyContactMechanismValidityMutation) OldPartyID(ctx context.Context) 
 
 // ResetPartyID resets all changes to the "party_id" field.
 func (m *PartyContactMechanismValidityMutation) ResetPartyID() {
-	m.party_id = nil
+	m.party = nil
 }
 
 // SetContactMechanismID sets the "contact_mechanism_id" field.
@@ -35139,6 +35140,33 @@ func (m *PartyContactMechanismValidityMutation) ResetPartyContactMechanism() {
 	m.clearedparty_contact_mechanism = false
 }
 
+// ClearParty clears the "party" edge to the Party entity.
+func (m *PartyContactMechanismValidityMutation) ClearParty() {
+	m.clearedparty = true
+	m.clearedFields[partycontactmechanismvalidity.FieldPartyID] = struct{}{}
+}
+
+// PartyCleared reports if the "party" edge to the Party entity was cleared.
+func (m *PartyContactMechanismValidityMutation) PartyCleared() bool {
+	return m.clearedparty
+}
+
+// PartyIDs returns the "party" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PartyID instead. It exists only for internal usage by the builders.
+func (m *PartyContactMechanismValidityMutation) PartyIDs() (ids []uuid.UUID) {
+	if id := m.party; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetParty resets all changes to the "party" edge.
+func (m *PartyContactMechanismValidityMutation) ResetParty() {
+	m.party = nil
+	m.clearedparty = false
+}
+
 // Where appends a list predicates to the PartyContactMechanismValidityMutation builder.
 func (m *PartyContactMechanismValidityMutation) Where(ps ...predicate.PartyContactMechanismValidity) {
 	m.predicates = append(m.predicates, ps...)
@@ -35180,7 +35208,7 @@ func (m *PartyContactMechanismValidityMutation) Fields() []string {
 	if m.party_contact_mechanism != nil {
 		fields = append(fields, partycontactmechanismvalidity.FieldPartyContactMechanismID)
 	}
-	if m.party_id != nil {
+	if m.party != nil {
 		fields = append(fields, partycontactmechanismvalidity.FieldPartyID)
 	}
 	if m.contact_mechanism_id != nil {
@@ -35434,12 +35462,15 @@ func (m *PartyContactMechanismValidityMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PartyContactMechanismValidityMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.tenant != nil {
 		edges = append(edges, partycontactmechanismvalidity.EdgeTenant)
 	}
 	if m.party_contact_mechanism != nil {
 		edges = append(edges, partycontactmechanismvalidity.EdgePartyContactMechanism)
+	}
+	if m.party != nil {
+		edges = append(edges, partycontactmechanismvalidity.EdgeParty)
 	}
 	return edges
 }
@@ -35456,13 +35487,17 @@ func (m *PartyContactMechanismValidityMutation) AddedIDs(name string) []ent.Valu
 		if id := m.party_contact_mechanism; id != nil {
 			return []ent.Value{*id}
 		}
+	case partycontactmechanismvalidity.EdgeParty:
+		if id := m.party; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PartyContactMechanismValidityMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	return edges
 }
 
@@ -35474,12 +35509,15 @@ func (m *PartyContactMechanismValidityMutation) RemovedIDs(name string) []ent.Va
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PartyContactMechanismValidityMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedtenant {
 		edges = append(edges, partycontactmechanismvalidity.EdgeTenant)
 	}
 	if m.clearedparty_contact_mechanism {
 		edges = append(edges, partycontactmechanismvalidity.EdgePartyContactMechanism)
+	}
+	if m.clearedparty {
+		edges = append(edges, partycontactmechanismvalidity.EdgeParty)
 	}
 	return edges
 }
@@ -35492,6 +35530,8 @@ func (m *PartyContactMechanismValidityMutation) EdgeCleared(name string) bool {
 		return m.clearedtenant
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		return m.clearedparty_contact_mechanism
+	case partycontactmechanismvalidity.EdgeParty:
+		return m.clearedparty
 	}
 	return false
 }
@@ -35506,6 +35546,9 @@ func (m *PartyContactMechanismValidityMutation) ClearEdge(name string) error {
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		m.ClearPartyContactMechanism()
 		return nil
+	case partycontactmechanismvalidity.EdgeParty:
+		m.ClearParty()
+		return nil
 	}
 	return fmt.Errorf("unknown PartyContactMechanismValidity unique edge %s", name)
 }
@@ -35519,6 +35562,9 @@ func (m *PartyContactMechanismValidityMutation) ResetEdge(name string) error {
 		return nil
 	case partycontactmechanismvalidity.EdgePartyContactMechanism:
 		m.ResetPartyContactMechanism()
+		return nil
+	case partycontactmechanismvalidity.EdgeParty:
+		m.ResetParty()
 		return nil
 	}
 	return fmt.Errorf("unknown PartyContactMechanismValidity edge %s", name)
@@ -53446,6 +53492,8 @@ type TenantRelationshipMutation struct {
 	approved_at          *time.Time
 	rejected_at          *time.Time
 	canceled_at          *time.Time
+	revoked_at           *time.Time
+	revocation_reason    *string
 	ends_at              *time.Time
 	rejection_reason     *string
 	created_at           *time.Time
@@ -53893,6 +53941,104 @@ func (m *TenantRelationshipMutation) ResetCanceledAt() {
 	delete(m.clearedFields, tenantrelationship.FieldCanceledAt)
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (m *TenantRelationshipMutation) SetRevokedAt(t time.Time) {
+	m.revoked_at = &t
+}
+
+// RevokedAt returns the value of the "revoked_at" field in the mutation.
+func (m *TenantRelationshipMutation) RevokedAt() (r time.Time, exists bool) {
+	v := m.revoked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevokedAt returns the old "revoked_at" field's value of the TenantRelationship entity.
+// If the TenantRelationship object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenantRelationshipMutation) OldRevokedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevokedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevokedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevokedAt: %w", err)
+	}
+	return oldValue.RevokedAt, nil
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (m *TenantRelationshipMutation) ClearRevokedAt() {
+	m.revoked_at = nil
+	m.clearedFields[tenantrelationship.FieldRevokedAt] = struct{}{}
+}
+
+// RevokedAtCleared returns if the "revoked_at" field was cleared in this mutation.
+func (m *TenantRelationshipMutation) RevokedAtCleared() bool {
+	_, ok := m.clearedFields[tenantrelationship.FieldRevokedAt]
+	return ok
+}
+
+// ResetRevokedAt resets all changes to the "revoked_at" field.
+func (m *TenantRelationshipMutation) ResetRevokedAt() {
+	m.revoked_at = nil
+	delete(m.clearedFields, tenantrelationship.FieldRevokedAt)
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (m *TenantRelationshipMutation) SetRevocationReason(s string) {
+	m.revocation_reason = &s
+}
+
+// RevocationReason returns the value of the "revocation_reason" field in the mutation.
+func (m *TenantRelationshipMutation) RevocationReason() (r string, exists bool) {
+	v := m.revocation_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevocationReason returns the old "revocation_reason" field's value of the TenantRelationship entity.
+// If the TenantRelationship object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenantRelationshipMutation) OldRevocationReason(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevocationReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevocationReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevocationReason: %w", err)
+	}
+	return oldValue.RevocationReason, nil
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (m *TenantRelationshipMutation) ClearRevocationReason() {
+	m.revocation_reason = nil
+	m.clearedFields[tenantrelationship.FieldRevocationReason] = struct{}{}
+}
+
+// RevocationReasonCleared returns if the "revocation_reason" field was cleared in this mutation.
+func (m *TenantRelationshipMutation) RevocationReasonCleared() bool {
+	_, ok := m.clearedFields[tenantrelationship.FieldRevocationReason]
+	return ok
+}
+
+// ResetRevocationReason resets all changes to the "revocation_reason" field.
+func (m *TenantRelationshipMutation) ResetRevocationReason() {
+	m.revocation_reason = nil
+	delete(m.clearedFields, tenantrelationship.FieldRevocationReason)
+}
+
 // SetEndsAt sets the "ends_at" field.
 func (m *TenantRelationshipMutation) SetEndsAt(t time.Time) {
 	m.ends_at = &t
@@ -54205,7 +54351,7 @@ func (m *TenantRelationshipMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TenantRelationshipMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 14)
 	if m.tenant_id_holding != nil {
 		fields = append(fields, tenantrelationship.FieldTenantIDHolding)
 	}
@@ -54229,6 +54375,12 @@ func (m *TenantRelationshipMutation) Fields() []string {
 	}
 	if m.canceled_at != nil {
 		fields = append(fields, tenantrelationship.FieldCanceledAt)
+	}
+	if m.revoked_at != nil {
+		fields = append(fields, tenantrelationship.FieldRevokedAt)
+	}
+	if m.revocation_reason != nil {
+		fields = append(fields, tenantrelationship.FieldRevocationReason)
 	}
 	if m.ends_at != nil {
 		fields = append(fields, tenantrelationship.FieldEndsAt)
@@ -54266,6 +54418,10 @@ func (m *TenantRelationshipMutation) Field(name string) (ent.Value, bool) {
 		return m.RejectedAt()
 	case tenantrelationship.FieldCanceledAt:
 		return m.CanceledAt()
+	case tenantrelationship.FieldRevokedAt:
+		return m.RevokedAt()
+	case tenantrelationship.FieldRevocationReason:
+		return m.RevocationReason()
 	case tenantrelationship.FieldEndsAt:
 		return m.EndsAt()
 	case tenantrelationship.FieldRejectionReason:
@@ -54299,6 +54455,10 @@ func (m *TenantRelationshipMutation) OldField(ctx context.Context, name string) 
 		return m.OldRejectedAt(ctx)
 	case tenantrelationship.FieldCanceledAt:
 		return m.OldCanceledAt(ctx)
+	case tenantrelationship.FieldRevokedAt:
+		return m.OldRevokedAt(ctx)
+	case tenantrelationship.FieldRevocationReason:
+		return m.OldRevocationReason(ctx)
 	case tenantrelationship.FieldEndsAt:
 		return m.OldEndsAt(ctx)
 	case tenantrelationship.FieldRejectionReason:
@@ -54372,6 +54532,20 @@ func (m *TenantRelationshipMutation) SetField(name string, value ent.Value) erro
 		}
 		m.SetCanceledAt(v)
 		return nil
+	case tenantrelationship.FieldRevokedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevokedAt(v)
+		return nil
+	case tenantrelationship.FieldRevocationReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevocationReason(v)
+		return nil
 	case tenantrelationship.FieldEndsAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -54439,6 +54613,12 @@ func (m *TenantRelationshipMutation) ClearedFields() []string {
 	if m.FieldCleared(tenantrelationship.FieldCanceledAt) {
 		fields = append(fields, tenantrelationship.FieldCanceledAt)
 	}
+	if m.FieldCleared(tenantrelationship.FieldRevokedAt) {
+		fields = append(fields, tenantrelationship.FieldRevokedAt)
+	}
+	if m.FieldCleared(tenantrelationship.FieldRevocationReason) {
+		fields = append(fields, tenantrelationship.FieldRevocationReason)
+	}
 	if m.FieldCleared(tenantrelationship.FieldEndsAt) {
 		fields = append(fields, tenantrelationship.FieldEndsAt)
 	}
@@ -54467,6 +54647,12 @@ func (m *TenantRelationshipMutation) ClearField(name string) error {
 		return nil
 	case tenantrelationship.FieldCanceledAt:
 		m.ClearCanceledAt()
+		return nil
+	case tenantrelationship.FieldRevokedAt:
+		m.ClearRevokedAt()
+		return nil
+	case tenantrelationship.FieldRevocationReason:
+		m.ClearRevocationReason()
 		return nil
 	case tenantrelationship.FieldEndsAt:
 		m.ClearEndsAt()
@@ -54505,6 +54691,12 @@ func (m *TenantRelationshipMutation) ResetField(name string) error {
 		return nil
 	case tenantrelationship.FieldCanceledAt:
 		m.ResetCanceledAt()
+		return nil
+	case tenantrelationship.FieldRevokedAt:
+		m.ResetRevokedAt()
+		return nil
+	case tenantrelationship.FieldRevocationReason:
+		m.ResetRevocationReason()
 		return nil
 	case tenantrelationship.FieldEndsAt:
 		m.ResetEndsAt()
@@ -54640,6 +54832,7 @@ type TenantRelationshipInviteMutation struct {
 	id                    *uuid.UUID
 	token_hash            *[]byte
 	expires_at            *time.Time
+	issued_at             *time.Time
 	consumed_at           *time.Time
 	canceled_at           *time.Time
 	canceled_by_tenant_id *uuid.UUID
@@ -54863,6 +55056,42 @@ func (m *TenantRelationshipInviteMutation) OldExpiresAt(ctx context.Context) (v 
 // ResetExpiresAt resets all changes to the "expires_at" field.
 func (m *TenantRelationshipInviteMutation) ResetExpiresAt() {
 	m.expires_at = nil
+}
+
+// SetIssuedAt sets the "issued_at" field.
+func (m *TenantRelationshipInviteMutation) SetIssuedAt(t time.Time) {
+	m.issued_at = &t
+}
+
+// IssuedAt returns the value of the "issued_at" field in the mutation.
+func (m *TenantRelationshipInviteMutation) IssuedAt() (r time.Time, exists bool) {
+	v := m.issued_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIssuedAt returns the old "issued_at" field's value of the TenantRelationshipInvite entity.
+// If the TenantRelationshipInvite object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TenantRelationshipInviteMutation) OldIssuedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIssuedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIssuedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIssuedAt: %w", err)
+	}
+	return oldValue.IssuedAt, nil
+}
+
+// ResetIssuedAt resets all changes to the "issued_at" field.
+func (m *TenantRelationshipInviteMutation) ResetIssuedAt() {
+	m.issued_at = nil
 }
 
 // SetConsumedAt sets the "consumed_at" field.
@@ -55145,7 +55374,7 @@ func (m *TenantRelationshipInviteMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TenantRelationshipInviteMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.relationship != nil {
 		fields = append(fields, tenantrelationshipinvite.FieldRelationshipID)
 	}
@@ -55154,6 +55383,9 @@ func (m *TenantRelationshipInviteMutation) Fields() []string {
 	}
 	if m.expires_at != nil {
 		fields = append(fields, tenantrelationshipinvite.FieldExpiresAt)
+	}
+	if m.issued_at != nil {
+		fields = append(fields, tenantrelationshipinvite.FieldIssuedAt)
 	}
 	if m.consumed_at != nil {
 		fields = append(fields, tenantrelationshipinvite.FieldConsumedAt)
@@ -55184,6 +55416,8 @@ func (m *TenantRelationshipInviteMutation) Field(name string) (ent.Value, bool) 
 		return m.TokenHash()
 	case tenantrelationshipinvite.FieldExpiresAt:
 		return m.ExpiresAt()
+	case tenantrelationshipinvite.FieldIssuedAt:
+		return m.IssuedAt()
 	case tenantrelationshipinvite.FieldConsumedAt:
 		return m.ConsumedAt()
 	case tenantrelationshipinvite.FieldCanceledAt:
@@ -55209,6 +55443,8 @@ func (m *TenantRelationshipInviteMutation) OldField(ctx context.Context, name st
 		return m.OldTokenHash(ctx)
 	case tenantrelationshipinvite.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
+	case tenantrelationshipinvite.FieldIssuedAt:
+		return m.OldIssuedAt(ctx)
 	case tenantrelationshipinvite.FieldConsumedAt:
 		return m.OldConsumedAt(ctx)
 	case tenantrelationshipinvite.FieldCanceledAt:
@@ -55248,6 +55484,13 @@ func (m *TenantRelationshipInviteMutation) SetField(name string, value ent.Value
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetExpiresAt(v)
+		return nil
+	case tenantrelationshipinvite.FieldIssuedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIssuedAt(v)
 		return nil
 	case tenantrelationshipinvite.FieldConsumedAt:
 		v, ok := value.(time.Time)
@@ -55362,6 +55605,9 @@ func (m *TenantRelationshipInviteMutation) ResetField(name string) error {
 		return nil
 	case tenantrelationshipinvite.FieldExpiresAt:
 		m.ResetExpiresAt()
+		return nil
+	case tenantrelationshipinvite.FieldIssuedAt:
+		m.ResetIssuedAt()
 		return nil
 	case tenantrelationshipinvite.FieldConsumedAt:
 		m.ResetConsumedAt()

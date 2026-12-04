@@ -22,8 +22,9 @@ var (
 )
 
 type APIError struct {
-	Error string `json:"error"`
-	Code  string `json:"code"`
+	Error   string            `json:"error"`
+	Code    string            `json:"code"`
+	Details map[string]string `json:"details,omitempty"`
 }
 
 // ErrorMiddleware maps domain errors to a standard JSON error response.
@@ -39,8 +40,18 @@ func ErrorMiddleware() gin.HandlerFunc {
 
 		err := c.Errors.Last().Err
 		status, code, message := mapError(err)
-		c.AbortWithStatusJSON(status, APIError{Error: message, Code: code})
+		c.AbortWithStatusJSON(status, APIError{
+			Error: message, Code: code, Details: errorDetails(err),
+		})
 	}
+}
+
+func errorDetails(err error) map[string]string {
+	var appErr *apperror.AppError
+	if errors.As(err, &appErr) {
+		return appErr.Details
+	}
+	return nil
 }
 
 func mapError(err error) (int, string, string) {
@@ -51,6 +62,8 @@ func mapError(err error) (int, string, string) {
 			return http.StatusNotFound, fallback(appErr.Code, "not_found"), fallback(appErr.Message, "not found")
 		case apperror.TypeValidation:
 			return http.StatusBadRequest, fallback(appErr.Code, "bad_request"), fallback(appErr.Message, "bad request")
+		case apperror.TypeConflict:
+			return http.StatusConflict, fallback(appErr.Code, "conflict"), fallback(appErr.Message, "conflict")
 		case apperror.TypeUnauthorized:
 			return http.StatusUnauthorized, fallback(appErr.Code, "unauthorized"), fallback(appErr.Message, "unauthorized")
 		default:
@@ -85,6 +98,8 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, auth.Err2FARequired):
 		return http.StatusUnauthorized, "unauthorized"
 	case errors.Is(err, domain.ErrPartyNotFound),
+		errors.Is(err, domain.ErrEmployeeNotFound),
+		errors.Is(err, domain.ErrDepartmentNotFound),
 		errors.Is(err, domain.ErrContactMechanismNotFound),
 		errors.Is(err, domain.ErrPartyContactNotFound),
 		errors.Is(err, domain.ErrRoleTypeNotFound),
@@ -107,6 +122,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, domain.ErrPermissionNotFound),
 		errors.Is(err, domain.ErrMenuOptionFunctionNotFound),
 		errors.Is(err, domain.ErrTenantRelationshipNotFound),
+		errors.Is(err, domain.ErrRelationshipNotFound),
 		errors.Is(err, domain.ErrRelationshipInviteNotFound),
 		errors.Is(err, domain.ErrTenantTransferNotFound):
 		return http.StatusNotFound, "not_found"
@@ -119,6 +135,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, domain.ErrTenantAdminEmailTaken),
 		errors.Is(err, domain.ErrPartyMergeTargetNotActive),
 		errors.Is(err, domain.ErrPartyNotMergeable),
+		errors.Is(err, domain.ErrPartyMerged),
 		errors.Is(err, auth.ErrConcurrentModification),
 		errors.Is(err, domain.ErrIdentityDocumentExists),
 		errors.Is(err, domain.ErrCorporateGroupTenantMismatch),
@@ -136,6 +153,7 @@ func mapSentinelError(err error) (int, string) {
 		errors.Is(err, auth.ErrSamePassword),
 		errors.Is(err, auth.ErrInvalidResetToken),
 		errors.Is(err, domain.ErrInvalidParty),
+		errors.Is(err, domain.ErrPartyTypeImmutable),
 		errors.Is(err, domain.ErrInvalidPersonProfile),
 		errors.Is(err, domain.ErrInvalidOrganizationProfile),
 		errors.Is(err, domain.ErrInvalidContactMechanism),

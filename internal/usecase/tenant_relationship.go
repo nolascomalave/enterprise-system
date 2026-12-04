@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -22,12 +23,23 @@ type TenantRelationshipUseCase interface {
 	RejectRelationship(ctx context.Context, input RejectRelationshipInput) (*domain.TenantRelationship, error)
 	ConsumeInviteToken(ctx context.Context, input ConsumeInviteTokenInput) (*domain.TenantRelationship, error)
 	RevokeApprovedRelationship(ctx context.Context, input RevokeApprovedRelationshipInput) (*domain.TenantRelationship, error)
+	ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error)
+	GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error)
 }
 
 type TenantRelationshipService struct {
-	repo domain.TenantRelationshipRepository
-	tx   TransactionManager
-	now  func() time.Time
+	repo     domain.TenantRelationshipRepository
+	tx       TransactionManager
+	notifier NotificationSender
+	binder   TenantBinder
+	now      func() time.Time
+}
+
+// TenantBinder establishes the tenant context for side effects that must run
+// outside the transaction's tenant scope (for example, notifying the other
+// tenant of a relationship event).
+type TenantBinder interface {
+	BindTenant(ctx context.Context, tenantID, userID, sessionID uuid.UUID) context.Context
 }
 
 func NewTenantRelationshipService(
@@ -39,6 +51,42 @@ func NewTenantRelationshipService(
 		now = time.Now
 	}
 	return &TenantRelationshipService{repo: repo, tx: tx, now: now}
+}
+
+// SetNotifier wires in-app notifications for relationship events.
+func (s *TenantRelationshipService) SetNotifier(notifier NotificationSender) {
+	s.notifier = notifier
+}
+
+// SetTenantBinder wires the binder used to notify the counterpart tenant after
+// the relationship transaction commits.
+func (s *TenantRelationshipService) SetTenantBinder(binder TenantBinder) {
+	s.binder = binder
+}
+
+// notifyAfterCommit delivers a tenant notification outside the relationship
+// transaction. The notification targets a different tenant, so it cannot share
+// the transaction's RLS scope. Delivery is best-effort: a notification failure
+// must not roll back or fail an already committed relationship change.
+func (s *TenantRelationshipService) notifyAfterCommit(
+	ctx context.Context,
+	tenantID uuid.UUID,
+	notificationType, title string,
+	resource domain.NotificationResource,
+) {
+	if s.notifier == nil {
+		return
+	}
+	if s.binder == nil {
+		slog.Warn("tenant relationship: notification skipped, no tenant binder",
+			"type", notificationType, "tenant_id", tenantID)
+		return
+	}
+	nctx := s.binder.BindTenant(context.WithoutCancel(ctx), tenantID, uuid.Nil, uuid.Nil)
+	if _, err := s.notifier.SendNotification(nctx, tenantID, uuid.Nil, notificationType, title, resource); err != nil {
+		slog.Warn("tenant relationship: notification failed",
+			"type", notificationType, "tenant_id", tenantID, "error", err)
+	}
 }
 
 type StartPendingRelationshipInput struct {
@@ -88,6 +136,9 @@ func (s *TenantRelationshipService) StartPendingRelationship(
 	if err != nil {
 		return nil, err
 	}
+	s.notifyAfterCommit(ctx, relationship.TenantIDHolding,
+		"RELATIONSHIP_REQUESTED", "New subsidiary relationship request",
+		domain.NotificationResource{Type: "tenant_relationship", ID: relationship.ID})
 	return relationship, nil
 }
 
@@ -115,7 +166,11 @@ func (s *TenantRelationshipService) EmitInviteToken(
 	}
 	now := s.now().UTC()
 
-	var result *EmitInviteTokenResult
+	var (
+		result         *EmitInviteTokenResult
+		notifyTenantID uuid.UUID
+		notifyInviteID uuid.UUID
+	)
 	err := s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
 		relationship, err := s.repo.LockRelationship(ctx, input.RelationshipID)
 		if err != nil {
@@ -153,18 +208,24 @@ func (s *TenantRelationshipService) EmitInviteToken(
 			RelationshipID: relationship.ID,
 			TokenHash:      inviteHash,
 			ExpiresAt:      now.Add(input.TTL),
+			IssuedAt:       now,
 			CreatedAt:      now,
 			UpdatedAt:      now,
 		}
 		if err := s.repo.CreateInvite(ctx, invite); err != nil {
 			return fmt.Errorf("create tenant relationship invite: %w", err)
 		}
+		notifyTenantID = relationship.TenantIDSubsidiary
+		notifyInviteID = invite.ID
 		result = &EmitInviteTokenResult{InviteCode: inviteCode, Invite: invite}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.notifyAfterCommit(ctx, notifyTenantID,
+		"RELATIONSHIP_INVITE", "You have a pending relationship invitation",
+		domain.NotificationResource{Type: "tenant_relationship_invite", ID: notifyInviteID})
 	return result, nil
 }
 
@@ -348,6 +409,7 @@ func (s *TenantRelationshipService) ConsumeInviteToken(
 type RevokeApprovedRelationshipInput struct {
 	RelationshipID uuid.UUID
 	HoldingID      uuid.UUID
+	Reason         string
 }
 
 func (s *TenantRelationshipService) RevokeApprovedRelationship(
@@ -371,10 +433,9 @@ func (s *TenantRelationshipService) RevokeApprovedRelationship(
 		if relationship.TenantIDHolding != input.HoldingID {
 			return validationError("forbidden", "only the holding can revoke the relationship", domain.ErrUnauthorizedRelationshipAction)
 		}
-		relationship.Status = domain.RelationshipCanceled
-		relationship.CanceledAt = &now
-		relationship.EndsAt = &now
-		relationship.UpdatedAt = now
+		if err := relationship.Revoke(now, input.Reason); err != nil {
+			return err
+		}
 		if err := s.repo.UpdateRelationship(ctx, relationship); err != nil {
 			return fmt.Errorf("revoke relationship: %w", err)
 		}
@@ -398,4 +459,29 @@ func newInviteCode() (string, []byte, error) {
 	code := hex.EncodeToString(raw)
 	hash := sha256.Sum256([]byte(code))
 	return code, hash[:], nil
+}
+
+func (s *TenantRelationshipService) ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error) {
+	if tenantID == uuid.Nil {
+		return nil, validationError("invalid_tenant", "tenant_id is required", domain.ErrInvalidTenantRelationship)
+	}
+	return readWithinTransaction(ctx, s.tx, func(ctx context.Context) ([]*domain.RelationshipDetail, error) {
+		return s.repo.List(ctx, tenantID)
+	})
+}
+
+func (s *TenantRelationshipService) GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error) {
+	if tenantID == uuid.Nil || relationshipID == uuid.Nil {
+		return nil, validationError("invalid_relationship", "tenant_id and relationship_id are required", domain.ErrInvalidTenantRelationship)
+	}
+	detail, err := readWithinTransaction(ctx, s.tx, func(ctx context.Context) (*domain.RelationshipDetail, error) {
+		return s.repo.GetByID(ctx, tenantID, relationshipID)
+	})
+	if errors.Is(err, domain.ErrRelationshipNotFound) {
+		return nil, notFoundError("relationship_not_found", "relationship not found", err)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get relationship: %w", err)
+	}
+	return detail, nil
 }

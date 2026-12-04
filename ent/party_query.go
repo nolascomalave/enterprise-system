@@ -1918,7 +1918,9 @@ func (_q *PartyQuery) loadPartyContactMechanismValidities(ctx context.Context, q
 			init(nodes[i])
 		}
 	}
-	query.withFKs = true
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(partycontactmechanismvalidity.FieldPartyID)
+	}
 	query.Where(predicate.PartyContactMechanismValidity(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(party.PartyContactMechanismValiditiesColumn), fks...))
 	}))
@@ -1927,13 +1929,10 @@ func (_q *PartyQuery) loadPartyContactMechanismValidities(ctx context.Context, q
 		return err
 	}
 	for _, n := range neighbors {
-		fk := n.party_party_contact_mechanism_validities
-		if fk == nil {
-			return fmt.Errorf(`foreign-key "party_party_contact_mechanism_validities" is nil for node %v`, n.ID)
-		}
-		node, ok := nodeids[*fk]
+		fk := n.PartyID
+		node, ok := nodeids[fk]
 		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "party_party_contact_mechanism_validities" returned %v for node %v`, *fk, n.ID)
+			return fmt.Errorf(`unexpected referenced foreign-key "party_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

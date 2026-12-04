@@ -26,6 +26,7 @@ import (
 	"enterprise-system/internal/infrastructure/cache"
 	emailinfra "enterprise-system/internal/infrastructure/email"
 	"enterprise-system/internal/infrastructure/enttenant"
+	notificationsinfra "enterprise-system/internal/infrastructure/notifications"
 	"enterprise-system/internal/infrastructure/repository"
 	"enterprise-system/internal/infrastructure/storage/local"
 	"enterprise-system/internal/infrastructure/transaction"
@@ -179,6 +180,23 @@ func main() {
 	dashboardService := usecase.NewDashboardService(
 		repository.NewDashboardRepository(client), txManager, time.Now,
 	)
+	notificationRepo := repository.NewNotificationRepository(client)
+	notificationService := usecase.NewNotificationService(notificationRepo, txManager, time.Now)
+	tenantRelationshipService.SetNotifier(notificationService)
+	tenantRelationshipService.SetTenantBinder(binder)
+
+	var notificationStream deliveryhttp.NotificationStream
+	if redisClient != nil {
+		notificationStream = notificationsinfra.NewRedisSubscriber(redisClient)
+		workerCtx, cancelWorker := context.WithCancel(context.Background())
+		defer cancelWorker()
+		notificationWorker := notificationsinfra.NewWorker(
+			notificationRepo,
+			notificationsinfra.NewRedisPublisher(redisClient),
+			txManager, binder, 2*time.Second,
+		)
+		go notificationWorker.Run(workerCtx)
+	}
 
 	allowedOrigins := splitCSV(os.Getenv("CORS_ALLOWED_ORIGINS"))
 	if len(allowedOrigins) == 0 {
@@ -205,6 +223,8 @@ func main() {
 		TenantRelationshipUseCase: tenantRelationshipService,
 		PreferencesUseCase:        preferencesService,
 		DashboardUseCase:          dashboardService,
+		NotificationUseCase:       notificationService,
+		NotificationStream:        notificationStream,
 		PlatformAdminKey:          platformAdminKey,
 		TokenManager:              tokenManager,
 		CookieSecure:              os.Getenv("COOKIE_SECURE") != "false",

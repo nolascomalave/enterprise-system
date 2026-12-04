@@ -50,14 +50,9 @@ func (h *RBACHandler) MyPermissions(c *gin.Context) {
 		return
 	}
 
-	rawAppClientID := strings.TrimSpace(c.Query("app_client_id"))
-	if rawAppClientID == "" {
-		c.Error(apperror.NewValidation("invalid_app_client", "app_client_id is required", nil))
-		return
-	}
-	appClientID, err := uuid.Parse(rawAppClientID)
-	if err != nil || appClientID == uuid.Nil {
-		c.Error(apperror.NewValidation("invalid_app_client", "app_client_id must be a valid UUID", err))
+	appClientID, err := resolveAppClientID(c)
+	if err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -95,14 +90,9 @@ func (h *RBACHandler) MyMenu(c *gin.Context) {
 		return
 	}
 
-	rawAppClientID := strings.TrimSpace(c.Query("app_client_id"))
-	if rawAppClientID == "" {
-		c.Error(apperror.NewValidation("missing_app_client", "app_client_id is required", nil))
-		return
-	}
-	appClientID, err := uuid.Parse(rawAppClientID)
-	if err != nil || appClientID == uuid.Nil {
-		c.Error(apperror.NewValidation("invalid_app_client", "app_client_id must be a valid UUID", err))
+	appClientID, err := resolveAppClientID(c)
+	if err != nil {
+		c.Error(err)
 		return
 	}
 
@@ -117,4 +107,27 @@ func (h *RBACHandler) MyMenu(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, dto.MenuTreeEnvelope{Data: tree})
+}
+
+// resolveAppClientID returns the client application validated by RBACMiddleware.
+// The query parameter and the header are accepted as fallbacks for callers that
+// reach the handler without the middleware (tests, legacy clients).
+func resolveAppClientID(c *gin.Context) (uuid.UUID, error) {
+	if id, ok := AppClientIDFromContext(c.Request.Context()); ok && id != uuid.Nil {
+		return id, nil
+	}
+
+	rawAppClientID := strings.TrimSpace(c.Query("app_client_id"))
+	if rawAppClientID == "" {
+		rawAppClientID = strings.TrimSpace(c.GetHeader("X-App-Client-ID"))
+	}
+	if rawAppClientID == "" {
+		return uuid.Nil, apperror.NewValidation("missing_app_client", "app_client_id is required", nil)
+	}
+
+	appClientID, err := uuid.Parse(rawAppClientID)
+	if err != nil || appClientID == uuid.Nil {
+		return uuid.Nil, apperror.NewValidation("invalid_app_client", "app_client_id must be a valid UUID", err)
+	}
+	return appClientID, nil
 }

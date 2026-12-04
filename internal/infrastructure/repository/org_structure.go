@@ -2,12 +2,15 @@ package repository
 
 import (
 	"context"
+	"sort"
 
 	"enterprise-system/ent"
 	"enterprise-system/ent/corporategroup"
 	"enterprise-system/ent/department"
+	"enterprise-system/ent/departmentgroupassignment"
 	"enterprise-system/ent/departmenttranslation"
 	"enterprise-system/ent/employee"
+	"enterprise-system/ent/jobfamily"
 	"enterprise-system/internal/domain"
 	"github.com/google/uuid"
 )
@@ -62,7 +65,10 @@ func (r *OrgStructureRepository) GetJobFamily(ctx context.Context, id uuid.UUID)
 func (r *OrgStructureRepository) ListJobFamilies(ctx context.Context) ([]*domain.JobFamily, error) {
 	var result []*domain.JobFamily
 	err := r.withClient(ctx, func(client *ent.Client) error {
-		rows, err := client.JobFamily.Query().All(ctx)
+		rows, err := client.JobFamily.Query().
+			Where(jobfamily.DeletedAtIsNil()).
+			Order(ent.Asc(jobfamily.FieldName)).
+			All(ctx)
 		if err != nil {
 			return repoError(err)
 		}
@@ -204,6 +210,58 @@ func (r *OrgStructureRepository) GetDepartment(ctx context.Context, id uuid.UUID
 			return repoError(err)
 		}
 		result = toDomainDepartment(e)
+		return nil
+	})
+	return result, err
+}
+
+func (r *OrgStructureRepository) GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error) {
+	var result *domain.Department
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		row, err := client.Department.Query().
+			Where(
+				department.ID(departmentID),
+				department.TenantID(tenantID),
+				department.DeletedAtIsNil(),
+			).
+			Only(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return domain.ErrDepartmentNotFound
+			}
+			return repoError(err)
+		}
+		result = toDomainDepartment(row)
+		return nil
+	})
+	return result, err
+}
+
+func (r *OrgStructureRepository) GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error) {
+	var result []*domain.CorporateGroup
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		rows, err := client.DepartmentGroupAssignment.Query().
+			Where(
+				departmentgroupassignment.TenantID(tenantID),
+				departmentgroupassignment.DepartmentID(departmentID),
+			).
+			WithCorporateGroup(func(q *ent.CorporateGroupQuery) {
+				q.Where(corporategroup.DeletedAtIsNil())
+			}).
+			All(ctx)
+		if err != nil {
+			return repoError(err)
+		}
+		result = make([]*domain.CorporateGroup, 0, len(rows))
+		for _, row := range rows {
+			if row.Edges.CorporateGroup == nil {
+				continue
+			}
+			result = append(result, toDomainCorporateGroup(row.Edges.CorporateGroup))
+		}
+		sort.SliceStable(result, func(i, j int) bool {
+			return result[i].Name < result[j].Name
+		})
 		return nil
 	})
 	return result, err
@@ -377,6 +435,28 @@ func (r *OrgStructureRepository) GetEmployee(ctx context.Context, partyID uuid.U
 			return repoError(err)
 		}
 		result = toDomainEmployee(e)
+		return nil
+	})
+	return result, err
+}
+
+func (r *OrgStructureRepository) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	var result *domain.Employee
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		row, err := client.Employee.Query().
+			Where(
+				employee.ID(employeeID),
+				employee.TenantID(tenantID),
+				employee.DeletedAtIsNil(),
+			).
+			Only(ctx)
+		if err != nil {
+			if ent.IsNotFound(err) {
+				return domain.ErrEmployeeNotFound
+			}
+			return repoError(err)
+		}
+		result = toDomainEmployee(row)
 		return nil
 	})
 	return result, err

@@ -99,6 +99,33 @@ func (p *PersonProfile) Validate() error {
 	return nil
 }
 
+// Update replaces the mutable profile fields and validates the result.
+func (p *PersonProfile) Update(firstName, middleName, lastName, secondLastName string, birthDate *time.Time, now time.Time) error {
+	if p == nil {
+		return fmt.Errorf("%w: nil entity", ErrInvalidPersonProfile)
+	}
+	if p.DeletedAt != nil {
+		return ErrAlreadyDeleted
+	}
+	p.FirstName = strings.TrimSpace(firstName)
+	p.MiddleName = strings.TrimSpace(middleName)
+	p.LastName = strings.TrimSpace(lastName)
+	p.SecondLastName = strings.TrimSpace(secondLastName)
+	p.BirthDate = nil
+	if birthDate != nil {
+		bd := birthDate.UTC()
+		p.BirthDate = &bd
+	}
+	p.UpdatedAt = now.UTC()
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	if p.BirthDate != nil && p.BirthDate.After(p.UpdatedAt) {
+		return fmt.Errorf("%w: birth_date cannot be in the future", ErrInvalidPersonProfile)
+	}
+	return nil
+}
+
 func (p *PersonProfile) FullName() string {
 	parts := make([]string, 0, 4)
 	for _, part := range []string{p.FirstName, p.MiddleName, p.LastName, p.SecondLastName} {

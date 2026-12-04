@@ -48,7 +48,7 @@ func TestCORSPreflight(t *testing.T) {
 	req := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/login", nil)
 	req.Header.Set("Origin", "http://localhost:3000")
 	req.Header.Set("Access-Control-Request-Method", "POST")
-	req.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
+	req.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type, Cache-Control")
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, req)
 
@@ -56,6 +56,7 @@ func TestCORSPreflight(t *testing.T) {
 	assert.Equal(t, "http://localhost:3000", recorder.Header().Get("Access-Control-Allow-Origin"))
 	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Methods"), "POST")
 	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Authorization")
+	assert.Contains(t, recorder.Header().Get("Access-Control-Allow-Headers"), "Cache-Control")
 	assert.Contains(t, recorder.Header().Values("Vary"), "Access-Control-Request-Method")
 }
 

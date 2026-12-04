@@ -52,8 +52,8 @@ func (h *DepartmentMDMHandler) AddContact(c *gin.Context) {
 		return
 	}
 	var request dto.AddDepartmentContactRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	result, err := h.uc.AddContact(c.Request.Context(), usecase.AddDepartmentContactInput{
@@ -96,8 +96,8 @@ func (h *DepartmentMDMHandler) AddAddress(c *gin.Context) {
 		return
 	}
 	var request dto.AddDepartmentAddressRequest
-	if err := c.ShouldBindJSON(&request); err != nil {
-		c.Error(badRequestError(err))
+	if err := BindAndValidate(c, &request); err != nil {
+		c.Error(err)
 		return
 	}
 	cityID, err := uuid.Parse(strings.TrimSpace(request.CityLocationID))

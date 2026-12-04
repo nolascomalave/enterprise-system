@@ -19,6 +19,9 @@ const (
 	// TypeValidation means the request or business rule is invalid. It maps to
 	// HTTP 400.
 	TypeValidation Type = "validation"
+	// TypeConflict means the request conflicts with current state, usually a
+	// uniqueness violation. It maps to HTTP 409.
+	TypeConflict Type = "conflict"
 	// TypeUnauthorized means credentials, token or session are invalid. It maps
 	// to HTTP 401.
 	TypeUnauthorized Type = "unauthorized"
@@ -41,6 +44,7 @@ type AppError struct {
 	Type    Type
 	Code    string
 	Message string
+	Details map[string]string
 	Err     error
 }
 
@@ -56,6 +60,14 @@ func (e *AppError) Error() string {
 	default:
 		return e.Message + ": " + e.Err.Error()
 	}
+}
+
+// WithDetails attaches field-level validation details for the HTTP response.
+func (e *AppError) WithDetails(details map[string]string) *AppError {
+	if e != nil {
+		e.Details = details
+	}
+	return e
 }
 
 // Unwrap exposes the technical cause so errors.Is/As keep working through an
@@ -81,6 +93,11 @@ func NewNotFound(code, message string, err error) *AppError {
 // to HTTP 400.
 func NewValidation(code, message string, err error) *AppError {
 	return New(TypeValidation, code, message, err)
+}
+
+// NewConflict classifies uniqueness or state conflicts. It maps to HTTP 409.
+func NewConflict(code, message string, err error) *AppError {
+	return New(TypeConflict, code, message, err)
 }
 
 // NewUnauthorized classifies invalid credentials, tokens or sessions. It maps

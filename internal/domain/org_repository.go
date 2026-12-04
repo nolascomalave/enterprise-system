@@ -22,6 +22,8 @@ type OrgStructureRepository interface {
 
 	CreateDepartment(ctx context.Context, department *Department) error
 	GetDepartment(ctx context.Context, id uuid.UUID) (*Department, error)
+	GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*Department, error)
+	GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*CorporateGroup, error)
 	ListDepartments(ctx context.Context) ([]*Department, error)
 	UpdateDepartment(ctx context.Context, department *Department) error
 	GetDepartmentTranslation(ctx context.Context, departmentID uuid.UUID, locale string) (string, error)
@@ -33,6 +35,7 @@ type OrgStructureRepository interface {
 
 	CreateEmployee(ctx context.Context, employee *Employee) error
 	GetEmployee(ctx context.Context, partyID uuid.UUID) (*Employee, error)
+	GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*Employee, error)
 	ListEmployees(ctx context.Context) ([]*Employee, error)
 	UpdateEmployee(ctx context.Context, employee *Employee) error
 

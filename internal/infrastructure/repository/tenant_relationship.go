@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	dbsql "database/sql"
 	"errors"
 	"time"
 
@@ -61,6 +62,12 @@ func (r *TenantRelationshipRepository) CreateRelationship(ctx context.Context, r
 			SetUpdatedAt(relationship.UpdatedAt)
 		if relationship.RejectionReason != "" {
 			create.SetRejectionReason(relationship.RejectionReason)
+		}
+		if relationship.RevokedAt != nil {
+			create.SetRevokedAt(*relationship.RevokedAt)
+		}
+		if relationship.RevocationReason != "" {
+			create.SetRevocationReason(relationship.RevocationReason)
 		}
 		_, err := create.Save(ctx)
 		return repoError(err)
@@ -146,10 +153,20 @@ func (r *TenantRelationshipRepository) UpdateRelationship(ctx context.Context, r
 		} else {
 			update.ClearCanceledAt()
 		}
+		if relationship.RevokedAt != nil {
+			update.SetRevokedAt(*relationship.RevokedAt)
+		} else {
+			update.ClearRevokedAt()
+		}
 		if relationship.EndsAt != nil {
 			update.SetEndsAt(*relationship.EndsAt)
 		} else {
 			update.ClearEndsAt()
+		}
+		if relationship.RevocationReason != "" {
+			update.SetRevocationReason(relationship.RevocationReason)
+		} else {
+			update.ClearRevocationReason()
 		}
 		if relationship.RejectionReason != "" {
 			update.SetRejectionReason(relationship.RejectionReason)
@@ -161,13 +178,142 @@ func (r *TenantRelationshipRepository) UpdateRelationship(ctx context.Context, r
 	})
 }
 
+func (r *TenantRelationshipRepository) List(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error) {
+	var result []*domain.RelationshipDetail
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		rows, err := client.QueryContext(ctx, relationshipDetailQuery+`
+			 ORDER BY r.created_at DESC`, tenantID)
+		if err != nil {
+			return repoError(err)
+		}
+		defer rows.Close()
+		result = make([]*domain.RelationshipDetail, 0)
+		for rows.Next() {
+			detail, err := scanRelationshipDetail(rows)
+			if err != nil {
+				return repoError(err)
+			}
+			result = append(result, detail)
+		}
+		return repoError(rows.Err())
+	})
+	return result, err
+}
+
+func (r *TenantRelationshipRepository) GetByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error) {
+	var result *domain.RelationshipDetail
+	err := r.withClient(ctx, func(client *ent.Client) error {
+		rows, err := client.QueryContext(ctx, relationshipDetailQuery+` AND r.id = $2`, tenantID, relationshipID)
+		if err != nil {
+			return repoError(err)
+		}
+		defer rows.Close()
+		if !rows.Next() {
+			if err := rows.Err(); err != nil {
+				return repoError(err)
+			}
+			return domain.ErrRelationshipNotFound
+		}
+		detail, err := scanRelationshipDetail(rows)
+		if err != nil {
+			return repoError(err)
+		}
+		result = detail
+		return repoError(rows.Err())
+	})
+	return result, err
+}
+
+const relationshipDetailQuery = `
+SELECT r.id,
+       r.tenant_id_holding, h.name,
+       r.tenant_id_subsidiary, s.name,
+       r.relationship_type, r.status,
+       r.requested_at, r.approved_at, r.rejected_at,
+       r.canceled_at, r.revoked_at, r.revocation_reason,
+       r.ends_at, r.rejection_reason,
+       r.created_at, r.updated_at,
+       inv.issued_at
+  FROM global.tenant_relationships r
+  JOIN global.subscriptions h ON h.id = r.tenant_id_holding
+  JOIN global.subscriptions s ON s.id = r.tenant_id_subsidiary
+  LEFT JOIN LATERAL (
+       SELECT i.issued_at
+         FROM global.tenant_relationship_invites i
+        WHERE i.relationship_id = r.id
+        ORDER BY i.issued_at DESC
+        LIMIT 1
+  ) inv ON true
+ WHERE (r.tenant_id_holding = $1 OR r.tenant_id_subsidiary = $1)`
+
+type relationshipDetailScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanRelationshipDetail(row relationshipDetailScanner) (*domain.RelationshipDetail, error) {
+	var (
+		approvedAt, rejectedAt, canceledAt, revokedAt, endsAt, tokenEmittedAt dbsql.NullTime
+		rejectionReason, revocationReason                                     dbsql.NullString
+		detail                                                                domain.RelationshipDetail
+	)
+	if err := row.Scan(
+		&detail.ID,
+		&detail.TenantIDHolding, &detail.HoldingName,
+		&detail.TenantIDSubsidiary, &detail.SubsidiaryName,
+		&detail.RelationshipType, &detail.Status,
+		&detail.RequestedAt, &approvedAt, &rejectedAt,
+		&canceledAt, &revokedAt, &revocationReason,
+		&endsAt, &rejectionReason,
+		&detail.CreatedAt, &detail.UpdatedAt,
+		&tokenEmittedAt,
+	); err != nil {
+		return nil, err
+	}
+	if approvedAt.Valid {
+		value := approvedAt.Time
+		detail.ApprovedAt = &value
+	}
+	if rejectedAt.Valid {
+		value := rejectedAt.Time
+		detail.RejectedAt = &value
+	}
+	if canceledAt.Valid {
+		value := canceledAt.Time
+		detail.CanceledAt = &value
+	}
+	if revokedAt.Valid {
+		value := revokedAt.Time
+		detail.RevokedAt = &value
+	}
+	if revocationReason.Valid {
+		detail.RevocationReason = revocationReason.String
+	}
+	if endsAt.Valid {
+		value := endsAt.Time
+		detail.EndsAt = &value
+	}
+	if tokenEmittedAt.Valid {
+		value := tokenEmittedAt.Time
+		detail.TokenEmittedAt = &value
+	}
+	if rejectionReason.Valid {
+		detail.RejectionReason = rejectionReason.String
+	}
+	return &detail, nil
+}
+
 func (r *TenantRelationshipRepository) CreateInvite(ctx context.Context, invite *domain.TenantRelationshipInvite) error {
 	return r.withClient(ctx, func(client *ent.Client) error {
+		issuedAt := invite.IssuedAt
+		if issuedAt.IsZero() {
+			issuedAt = invite.CreatedAt
+		}
 		create := client.TenantRelationshipInvite.Create().
 			SetID(invite.ID).
 			SetRelationshipID(invite.RelationshipID).
 			SetTokenHash(invite.TokenHash).
 			SetExpiresAt(invite.ExpiresAt).
+			SetIssuedAt(issuedAt).
 			SetCreatedAt(invite.CreatedAt).
 			SetUpdatedAt(invite.UpdatedAt)
 		if invite.CanceledAt != nil {
@@ -293,6 +439,12 @@ func toDomainTenantRelationship(row *ent.TenantRelationship) *domain.TenantRelat
 	if row.CanceledAt != nil {
 		result.CanceledAt = row.CanceledAt
 	}
+	if row.RevokedAt != nil {
+		result.RevokedAt = row.RevokedAt
+	}
+	if row.RevocationReason != nil {
+		result.RevocationReason = *row.RevocationReason
+	}
 	if row.EndsAt != nil {
 		result.EndsAt = row.EndsAt
 	}
@@ -305,6 +457,7 @@ func toDomainTenantRelationshipInvite(row *ent.TenantRelationshipInvite) *domain
 		RelationshipID:     row.RelationshipID,
 		TokenHash:          row.TokenHash,
 		ExpiresAt:          row.ExpiresAt,
+		IssuedAt:           row.IssuedAt,
 		ConsumedAt:         row.ConsumedAt,
 		CanceledAt:         row.CanceledAt,
 		CanceledByTenantID: row.CanceledByTenantID,

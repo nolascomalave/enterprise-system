@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"enterprise-system/ent/party"
 	"enterprise-system/ent/partycontactmechanism"
 	"enterprise-system/ent/partycontactmechanismvalidity"
 	"enterprise-system/ent/subscription"
@@ -42,9 +43,8 @@ type PartyContactMechanismValidity struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the PartyContactMechanismValidityQuery when eager-loading is set.
-	Edges                                    PartyContactMechanismValidityEdges `json:"edges"`
-	party_party_contact_mechanism_validities *uuid.UUID
-	selectValues                             sql.SelectValues
+	Edges        PartyContactMechanismValidityEdges `json:"edges"`
+	selectValues sql.SelectValues
 }
 
 // PartyContactMechanismValidityEdges holds the relations/edges for other nodes in the graph.
@@ -53,9 +53,11 @@ type PartyContactMechanismValidityEdges struct {
 	Tenant *Subscription `json:"tenant,omitempty"`
 	// PartyContactMechanism holds the value of the party_contact_mechanism edge.
 	PartyContactMechanism *PartyContactMechanism `json:"party_contact_mechanism,omitempty"`
+	// Party holds the value of the party edge.
+	Party *Party `json:"party,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // TenantOrErr returns the Tenant value or an error if the edge
@@ -80,6 +82,17 @@ func (e PartyContactMechanismValidityEdges) PartyContactMechanismOrErr() (*Party
 	return nil, &NotLoadedError{edge: "party_contact_mechanism"}
 }
 
+// PartyOrErr returns the Party value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e PartyContactMechanismValidityEdges) PartyOrErr() (*Party, error) {
+	if e.Party != nil {
+		return e.Party, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: party.Label}
+	}
+	return nil, &NotLoadedError{edge: "party"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*PartyContactMechanismValidity) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -93,8 +106,6 @@ func (*PartyContactMechanismValidity) scanValues(columns []string) ([]any, error
 			values[i] = new(sql.NullTime)
 		case partycontactmechanismvalidity.FieldID, partycontactmechanismvalidity.FieldTenantID, partycontactmechanismvalidity.FieldPartyContactMechanismID, partycontactmechanismvalidity.FieldPartyID, partycontactmechanismvalidity.FieldContactMechanismID:
 			values[i] = new(uuid.UUID)
-		case partycontactmechanismvalidity.ForeignKeys[0]: // party_party_contact_mechanism_validities
-			values[i] = &sql.NullScanner{S: new(uuid.UUID)}
 		default:
 			values[i] = new(sql.UnknownType)
 		}
@@ -177,13 +188,6 @@ func (_m *PartyContactMechanismValidity) assignValues(columns []string, values [
 			} else if value.Valid {
 				_m.UpdatedAt = value.Time
 			}
-		case partycontactmechanismvalidity.ForeignKeys[0]:
-			if value, ok := values[i].(*sql.NullScanner); !ok {
-				return fmt.Errorf("unexpected type %T for field party_party_contact_mechanism_validities", values[i])
-			} else if value.Valid {
-				_m.party_party_contact_mechanism_validities = new(uuid.UUID)
-				*_m.party_party_contact_mechanism_validities = *value.S.(*uuid.UUID)
-			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -205,6 +209,11 @@ func (_m *PartyContactMechanismValidity) QueryTenant() *SubscriptionQuery {
 // QueryPartyContactMechanism queries the "party_contact_mechanism" edge of the PartyContactMechanismValidity entity.
 func (_m *PartyContactMechanismValidity) QueryPartyContactMechanism() *PartyContactMechanismQuery {
 	return NewPartyContactMechanismValidityClient(_m.config).QueryPartyContactMechanism(_m)
+}
+
+// QueryParty queries the "party" edge of the PartyContactMechanismValidity entity.
+func (_m *PartyContactMechanismValidity) QueryParty() *PartyQuery {
+	return NewPartyContactMechanismValidityClient(_m.config).QueryParty(_m)
 }
 
 // Update returns a builder for updating this PartyContactMechanismValidity.

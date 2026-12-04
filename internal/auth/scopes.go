@@ -9,9 +9,13 @@ const (
 	ScopeOrgWrite       = "org:write"
 	ScopeDocumentsWrite = "documents:write"
 	ScopeLocationsRead  = "locations:read"
-	ScopeAdminWrite     = "admin:write"
-	ScopePlatformAdmin  = "platform:admin"
-	ScopeReportsGlobal  = "reports:global"
+	ScopeDashboardRead  = "dashboard:read"
+	// ScopeAppIdentify marks a platform app as a multi-tenant client identity.
+	// It is reserved for FIRST_PARTY/PLATFORM apps and grants no route.
+	ScopeAppIdentify   = "app:identify"
+	ScopeAdminWrite    = "admin:write"
+	ScopePlatformAdmin = "platform:admin"
+	ScopeReportsGlobal = "reports:global"
 )
 
 var knownScopes = map[string]struct{}{
@@ -22,6 +26,8 @@ var knownScopes = map[string]struct{}{
 	ScopeOrgWrite:       {},
 	ScopeDocumentsWrite: {},
 	ScopeLocationsRead:  {},
+	ScopeDashboardRead:  {},
+	ScopeAppIdentify:    {},
 	ScopeAdminWrite:     {},
 	ScopePlatformAdmin:  {},
 	ScopeReportsGlobal:  {},
@@ -30,7 +36,7 @@ var knownScopes = map[string]struct{}{
 // IsPlatformScope reports whether a scope is reserved for first-party
 // platform applications.
 func IsPlatformScope(scope string) bool {
-	return scope == ScopePlatformAdmin || scope == ScopeReportsGlobal
+	return scope == ScopePlatformAdmin || scope == ScopeReportsGlobal || scope == ScopeAppIdentify
 }
 
 // IsKnownScope reports whether a scope is part of the supported catalog.

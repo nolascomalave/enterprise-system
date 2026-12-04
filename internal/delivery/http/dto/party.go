@@ -27,6 +27,27 @@ type CreateOrganizationProfileRequest struct {
 	TaxID     string `json:"tax_id"`
 }
 
+type UpdatePersonProfileRequest struct {
+	FirstName      string     `json:"first_name"`
+	MiddleName     string     `json:"middle_name,omitempty"`
+	LastName       string     `json:"last_name"`
+	SecondLastName string     `json:"second_last_name,omitempty"`
+	BirthDate      *time.Time `json:"birth_date,omitempty"`
+}
+
+type UpdateOrganizationProfileRequest struct {
+	LegalName string `json:"legal_name"`
+	TradeName string `json:"trade_name,omitempty"`
+	TaxID     string `json:"tax_id"`
+}
+
+type UpdatePartyRequest struct {
+	DisplayName         string                            `json:"display_name" binding:"required"`
+	PartyType           string                            `json:"party_type,omitempty"`
+	PersonProfile       *UpdatePersonProfileRequest       `json:"person_profile,omitempty"`
+	OrganizationProfile *UpdateOrganizationProfileRequest `json:"organization_profile,omitempty"`
+}
+
 type PartyResponse struct {
 	ID                  string                       `json:"id"`
 	TenantID            string                       `json:"tenant_id"`

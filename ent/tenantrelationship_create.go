@@ -114,6 +114,34 @@ func (_c *TenantRelationshipCreate) SetNillableCanceledAt(v *time.Time) *TenantR
 	return _c
 }
 
+// SetRevokedAt sets the "revoked_at" field.
+func (_c *TenantRelationshipCreate) SetRevokedAt(v time.Time) *TenantRelationshipCreate {
+	_c.mutation.SetRevokedAt(v)
+	return _c
+}
+
+// SetNillableRevokedAt sets the "revoked_at" field if the given value is not nil.
+func (_c *TenantRelationshipCreate) SetNillableRevokedAt(v *time.Time) *TenantRelationshipCreate {
+	if v != nil {
+		_c.SetRevokedAt(*v)
+	}
+	return _c
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (_c *TenantRelationshipCreate) SetRevocationReason(v string) *TenantRelationshipCreate {
+	_c.mutation.SetRevocationReason(v)
+	return _c
+}
+
+// SetNillableRevocationReason sets the "revocation_reason" field if the given value is not nil.
+func (_c *TenantRelationshipCreate) SetNillableRevocationReason(v *string) *TenantRelationshipCreate {
+	if v != nil {
+		_c.SetRevocationReason(*v)
+	}
+	return _c
+}
+
 // SetEndsAt sets the "ends_at" field.
 func (_c *TenantRelationshipCreate) SetEndsAt(v time.Time) *TenantRelationshipCreate {
 	_c.mutation.SetEndsAt(v)
@@ -364,6 +392,14 @@ func (_c *TenantRelationshipCreate) createSpec() (*TenantRelationship, *sqlgraph
 		_spec.SetField(tenantrelationship.FieldCanceledAt, field.TypeTime, value)
 		_node.CanceledAt = &value
 	}
+	if value, ok := _c.mutation.RevokedAt(); ok {
+		_spec.SetField(tenantrelationship.FieldRevokedAt, field.TypeTime, value)
+		_node.RevokedAt = &value
+	}
+	if value, ok := _c.mutation.RevocationReason(); ok {
+		_spec.SetField(tenantrelationship.FieldRevocationReason, field.TypeString, value)
+		_node.RevocationReason = &value
+	}
 	if value, ok := _c.mutation.EndsAt(); ok {
 		_spec.SetField(tenantrelationship.FieldEndsAt, field.TypeTime, value)
 		_node.EndsAt = &value
@@ -577,6 +613,42 @@ func (u *TenantRelationshipUpsert) UpdateCanceledAt() *TenantRelationshipUpsert 
 // ClearCanceledAt clears the value of the "canceled_at" field.
 func (u *TenantRelationshipUpsert) ClearCanceledAt() *TenantRelationshipUpsert {
 	u.SetNull(tenantrelationship.FieldCanceledAt)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *TenantRelationshipUpsert) SetRevokedAt(v time.Time) *TenantRelationshipUpsert {
+	u.Set(tenantrelationship.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *TenantRelationshipUpsert) UpdateRevokedAt() *TenantRelationshipUpsert {
+	u.SetExcluded(tenantrelationship.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *TenantRelationshipUpsert) ClearRevokedAt() *TenantRelationshipUpsert {
+	u.SetNull(tenantrelationship.FieldRevokedAt)
+	return u
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (u *TenantRelationshipUpsert) SetRevocationReason(v string) *TenantRelationshipUpsert {
+	u.Set(tenantrelationship.FieldRevocationReason, v)
+	return u
+}
+
+// UpdateRevocationReason sets the "revocation_reason" field to the value that was provided on create.
+func (u *TenantRelationshipUpsert) UpdateRevocationReason() *TenantRelationshipUpsert {
+	u.SetExcluded(tenantrelationship.FieldRevocationReason)
+	return u
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (u *TenantRelationshipUpsert) ClearRevocationReason() *TenantRelationshipUpsert {
+	u.SetNull(tenantrelationship.FieldRevocationReason)
 	return u
 }
 
@@ -809,6 +881,48 @@ func (u *TenantRelationshipUpsertOne) UpdateCanceledAt() *TenantRelationshipUpse
 func (u *TenantRelationshipUpsertOne) ClearCanceledAt() *TenantRelationshipUpsertOne {
 	return u.Update(func(s *TenantRelationshipUpsert) {
 		s.ClearCanceledAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *TenantRelationshipUpsertOne) SetRevokedAt(v time.Time) *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *TenantRelationshipUpsertOne) UpdateRevokedAt() *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *TenantRelationshipUpsertOne) ClearRevokedAt() *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (u *TenantRelationshipUpsertOne) SetRevocationReason(v string) *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.SetRevocationReason(v)
+	})
+}
+
+// UpdateRevocationReason sets the "revocation_reason" field to the value that was provided on create.
+func (u *TenantRelationshipUpsertOne) UpdateRevocationReason() *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.UpdateRevocationReason()
+	})
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (u *TenantRelationshipUpsertOne) ClearRevocationReason() *TenantRelationshipUpsertOne {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.ClearRevocationReason()
 	})
 }
 
@@ -1216,6 +1330,48 @@ func (u *TenantRelationshipUpsertBulk) UpdateCanceledAt() *TenantRelationshipUps
 func (u *TenantRelationshipUpsertBulk) ClearCanceledAt() *TenantRelationshipUpsertBulk {
 	return u.Update(func(s *TenantRelationshipUpsert) {
 		s.ClearCanceledAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *TenantRelationshipUpsertBulk) SetRevokedAt(v time.Time) *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *TenantRelationshipUpsertBulk) UpdateRevokedAt() *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *TenantRelationshipUpsertBulk) ClearRevokedAt() *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetRevocationReason sets the "revocation_reason" field.
+func (u *TenantRelationshipUpsertBulk) SetRevocationReason(v string) *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.SetRevocationReason(v)
+	})
+}
+
+// UpdateRevocationReason sets the "revocation_reason" field to the value that was provided on create.
+func (u *TenantRelationshipUpsertBulk) UpdateRevocationReason() *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.UpdateRevocationReason()
+	})
+}
+
+// ClearRevocationReason clears the value of the "revocation_reason" field.
+func (u *TenantRelationshipUpsertBulk) ClearRevocationReason() *TenantRelationshipUpsertBulk {
+	return u.Update(func(s *TenantRelationshipUpsert) {
+		s.ClearRevocationReason()
 	})
 }
 

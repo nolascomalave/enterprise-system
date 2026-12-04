@@ -21,6 +21,7 @@ type fakeOrgRepo struct {
 	corporateGroups        map[uuid.UUID]*domain.CorporateGroup
 	departmentTranslations map[uuid.UUID]map[string]string
 	groupAssignments       int
+	departmentGroups       map[uuid.UUID][]*domain.CorporateGroup
 	getGroupErr            error
 	listGroupsErr          error
 	createJfErr            error
@@ -38,6 +39,7 @@ func newFakeOrgRepo() *fakeOrgRepo {
 		employees:              make(map[uuid.UUID]*domain.Employee),
 		assignments:            make(map[uuid.UUID]*domain.EmployeeAssignment),
 		corporateGroups:        make(map[uuid.UUID]*domain.CorporateGroup),
+		departmentGroups:       make(map[uuid.UUID][]*domain.CorporateGroup),
 		departmentTranslations: make(map[uuid.UUID]map[string]string),
 	}
 }
@@ -108,6 +110,18 @@ func (r *fakeOrgRepo) GetDepartment(ctx context.Context, id uuid.UUID) (*domain.
 	}
 	return e, nil
 }
+func (r *fakeOrgRepo) GetDepartmentByID(ctx context.Context, tenantID, departmentID uuid.UUID) (*domain.Department, error) {
+	department, ok := r.departments[departmentID]
+	if !ok || department.TenantID != tenantID || department.DeletedAt != nil {
+		return nil, domain.ErrDepartmentNotFound
+	}
+	return department, nil
+}
+
+func (r *fakeOrgRepo) GetDepartmentGroups(ctx context.Context, tenantID, departmentID uuid.UUID) ([]*domain.CorporateGroup, error) {
+	return r.departmentGroups[departmentID], nil
+}
+
 func (r *fakeOrgRepo) ListDepartments(ctx context.Context) ([]*domain.Department, error) {
 	out := make([]*domain.Department, 0, len(r.departments))
 	for _, e := range r.departments {
@@ -131,6 +145,14 @@ func (r *fakeOrgRepo) GetEmployee(ctx context.Context, id uuid.UUID) (*domain.Em
 	}
 	return e, nil
 }
+func (r *fakeOrgRepo) GetEmployeeByID(ctx context.Context, tenantID, employeeID uuid.UUID) (*domain.Employee, error) {
+	e, ok := r.employees[employeeID]
+	if !ok || e.TenantID != tenantID {
+		return nil, domain.ErrEmployeeNotFound
+	}
+	return e, nil
+}
+
 func (r *fakeOrgRepo) ListEmployees(ctx context.Context) ([]*domain.Employee, error) {
 	out := make([]*domain.Employee, 0, len(r.employees))
 	for _, e := range r.employees {
@@ -592,4 +614,92 @@ func TestOrgStructureListCorporateGroupsPropagatesError(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "database down")
+}
+
+func TestOrgStructureGetEmployeeByID(t *testing.T) {
+	repo := newFakeOrgRepo()
+	tenantID := testTenantID()
+	employee := &domain.Employee{
+		PartyID: uuid.New(), TenantID: tenantID, EmployeeCode: "EMP-1",
+		Status: domain.EmployeeStatusActive, CreatedAt: orgTestNow(), UpdatedAt: orgTestNow(),
+	}
+	repo.employees[employee.PartyID] = employee
+	uc := NewOrgStructure(repo, newFakeTxManager(), orgTestNow)
+
+	got, err := uc.GetEmployeeByID(context.Background(), tenantID, employee.PartyID)
+
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, employee.PartyID, got.PartyID)
+	assert.Equal(t, "EMP-1", got.EmployeeCode)
+}
+
+func TestOrgStructureGetEmployeeByIDNotFound(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetEmployeeByID(context.Background(), testTenantID(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrEmployeeNotFound)
+}
+
+func TestOrgStructureGetEmployeeByIDRequiresTenant(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetEmployeeByID(context.Background(), uuid.Nil, uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrInvalidEmployee)
+}
+
+func TestOrgStructureGetDepartmentByID(t *testing.T) {
+	repo := newFakeOrgRepo()
+	tenantID := testTenantID()
+	department := &domain.Department{
+		ID: uuid.New(), TenantID: tenantID, Name: "Platform", Code: "PLAT",
+		UnitType:  domain.DepartmentUnitTypeDepartment,
+		CreatedAt: orgTestNow(), UpdatedAt: orgTestNow(),
+	}
+	repo.departments[department.ID] = department
+	uc := NewOrgStructure(repo, newFakeTxManager(), orgTestNow)
+
+	got, err := uc.GetDepartmentByID(context.Background(), tenantID, department.ID)
+
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, "Platform", got.Name)
+}
+
+func TestOrgStructureGetDepartmentByIDNotFound(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetDepartmentByID(context.Background(), testTenantID(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrDepartmentNotFound)
+}
+
+func TestOrgStructureGetDepartmentGroups(t *testing.T) {
+	repo := newFakeOrgRepo()
+	tenantID := testTenantID()
+	department := &domain.Department{
+		ID: uuid.New(), TenantID: tenantID, Name: "Platform", Code: "PLAT",
+		UnitType:  domain.DepartmentUnitTypeDepartment,
+		CreatedAt: orgTestNow(), UpdatedAt: orgTestNow(),
+	}
+	group := &domain.CorporateGroup{ID: uuid.New(), TenantID: tenantID, Name: "Holding"}
+	repo.departments[department.ID] = department
+	repo.departmentGroups[department.ID] = []*domain.CorporateGroup{group}
+	uc := NewOrgStructure(repo, newFakeTxManager(), orgTestNow)
+
+	groups, err := uc.GetDepartmentGroups(context.Background(), tenantID, department.ID)
+
+	require.NoError(t, err)
+	require.Len(t, groups, 1)
+	assert.Equal(t, "Holding", groups[0].Name)
+}
+
+func TestOrgStructureGetDepartmentGroupsNotFoundDepartment(t *testing.T) {
+	uc := NewOrgStructure(newFakeOrgRepo(), newFakeTxManager(), orgTestNow)
+
+	_, err := uc.GetDepartmentGroups(context.Background(), testTenantID(), uuid.New())
+
+	require.ErrorIs(t, err, domain.ErrDepartmentNotFound)
 }

@@ -79,11 +79,28 @@ func TestMyPermissionsRequiresAppClientID(t *testing.T) {
 	uc := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"rbac:read"}}}
 	router := NewRouter(Dependencies{RBACUseCase: uc, TokenManager: manager})
 
-	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-permissions", nil, token, uuid.New().String())
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-permissions", nil, token, "")
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 	body := decodeBody(t, recorder)
-	assert.Equal(t, "invalid_app_client", body["code"])
+	assert.Equal(t, "missing_app_client", body["code"])
+}
+
+func TestMyPermissionsAcceptsHeaderWithoutQuery(t *testing.T) {
+	manager := testAuthManager(t)
+	tenantID := uuid.New()
+	userID := uuid.New()
+	sessionID := uuid.New()
+	token := accessToken(t, manager, tenantID, userID, sessionID)
+	appClientID := uuid.New()
+
+	uc := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"rbac:read"}}}
+	router := NewRouter(Dependencies{RBACUseCase: uc, TokenManager: manager})
+
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-permissions", nil, token, appClientID.String())
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, appClientID, uc.input.AppClientID)
 }
 
 func TestMyPermissionsReturnsFunctions(t *testing.T) {
@@ -145,11 +162,28 @@ func TestMyMenuRequiresAppClientID(t *testing.T) {
 	uc := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"rbac:read"}}, menuTree: []domain.MenuTreeNode{}}
 	router := NewRouter(Dependencies{RBACUseCase: uc, TokenManager: manager})
 
-	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-menu", nil, token, uuid.New().String())
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-menu", nil, token, "")
 
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 	body := decodeBody(t, recorder)
 	assert.Equal(t, "missing_app_client", body["code"])
+}
+
+func TestMyMenuAcceptsHeaderWithoutQuery(t *testing.T) {
+	manager := testAuthManager(t)
+	tenantID := uuid.New()
+	userID := uuid.New()
+	sessionID := uuid.New()
+	token := accessToken(t, manager, tenantID, userID, sessionID)
+	appClientID := uuid.New()
+
+	uc := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"rbac:read"}}, menuTree: []domain.MenuTreeNode{}}
+	router := NewRouter(Dependencies{RBACUseCase: uc, TokenManager: manager})
+
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/rbac/my-menu", nil, token, appClientID.String())
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, appClientID, uc.menuInput.AppClientID)
 }
 
 func TestMyMenuReturnsTree(t *testing.T) {

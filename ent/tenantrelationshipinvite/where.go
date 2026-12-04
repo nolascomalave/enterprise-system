@@ -72,6 +72,11 @@ func ExpiresAt(v time.Time) predicate.TenantRelationshipInvite {
 	return predicate.TenantRelationshipInvite(sql.FieldEQ(FieldExpiresAt, v))
 }
 
+// IssuedAt applies equality check predicate on the "issued_at" field. It's identical to IssuedAtEQ.
+func IssuedAt(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldEQ(FieldIssuedAt, v))
+}
+
 // ConsumedAt applies equality check predicate on the "consumed_at" field. It's identical to ConsumedAtEQ.
 func ConsumedAt(v time.Time) predicate.TenantRelationshipInvite {
 	return predicate.TenantRelationshipInvite(sql.FieldEQ(FieldConsumedAt, v))
@@ -195,6 +200,46 @@ func ExpiresAtLT(v time.Time) predicate.TenantRelationshipInvite {
 // ExpiresAtLTE applies the LTE predicate on the "expires_at" field.
 func ExpiresAtLTE(v time.Time) predicate.TenantRelationshipInvite {
 	return predicate.TenantRelationshipInvite(sql.FieldLTE(FieldExpiresAt, v))
+}
+
+// IssuedAtEQ applies the EQ predicate on the "issued_at" field.
+func IssuedAtEQ(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldEQ(FieldIssuedAt, v))
+}
+
+// IssuedAtNEQ applies the NEQ predicate on the "issued_at" field.
+func IssuedAtNEQ(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldNEQ(FieldIssuedAt, v))
+}
+
+// IssuedAtIn applies the In predicate on the "issued_at" field.
+func IssuedAtIn(vs ...time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldIn(FieldIssuedAt, vs...))
+}
+
+// IssuedAtNotIn applies the NotIn predicate on the "issued_at" field.
+func IssuedAtNotIn(vs ...time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldNotIn(FieldIssuedAt, vs...))
+}
+
+// IssuedAtGT applies the GT predicate on the "issued_at" field.
+func IssuedAtGT(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldGT(FieldIssuedAt, v))
+}
+
+// IssuedAtGTE applies the GTE predicate on the "issued_at" field.
+func IssuedAtGTE(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldGTE(FieldIssuedAt, v))
+}
+
+// IssuedAtLT applies the LT predicate on the "issued_at" field.
+func IssuedAtLT(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldLT(FieldIssuedAt, v))
+}
+
+// IssuedAtLTE applies the LTE predicate on the "issued_at" field.
+func IssuedAtLTE(v time.Time) predicate.TenantRelationshipInvite {
+	return predicate.TenantRelationshipInvite(sql.FieldLTE(FieldIssuedAt, v))
 }
 
 // ConsumedAtEQ applies the EQ predicate on the "consumed_at" field.

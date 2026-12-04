@@ -9,8 +9,17 @@ import (
 
 const (
 	corsAllowMethods = "GET, POST, PUT, DELETE, PATCH, OPTIONS"
-	corsAllowHeaders = "Authorization, Content-Type, Accept, Origin, X-Requested-With"
+	corsAllowHeaders = "Authorization, Content-Type, Accept, Origin, X-Requested-With, X-App-Client-ID, Last-Event-ID, Cache-Control"
+	corsOriginKey    = "cors_allowed_origin"
 )
+
+// CORSAllowedOrigin returns the origin validated by CORS for this request.
+func CORSAllowedOrigin(c *gin.Context) string {
+	if c == nil {
+		return ""
+	}
+	return c.GetString(corsOriginKey)
+}
 
 // CORS allows browser clients from the configured exact origins. It supports
 // credentialed requests (refresh cookie) and preflight OPTIONS requests.
@@ -49,9 +58,11 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 
 		if allowAll {
 			c.Header("Access-Control-Allow-Origin", "*")
+			c.Set(corsOriginKey, "*")
 		} else {
 			c.Header("Access-Control-Allow-Origin", origin)
 			c.Header("Access-Control-Allow-Credentials", "true")
+			c.Set(corsOriginKey, origin)
 		}
 		c.Header("Access-Control-Allow-Methods", corsAllowMethods)
 		c.Header("Access-Control-Allow-Headers", corsAllowHeaders)

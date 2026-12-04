@@ -24,6 +24,10 @@ type fakeTenantRelationshipUseCase struct {
 	lastInitiate usecase.StartPendingRelationshipInput
 	lastEmit     usecase.EmitInviteTokenInput
 	lastConsume  usecase.ConsumeInviteTokenInput
+	details      []*domain.RelationshipDetail
+	listErr      error
+	detailErr    error
+	gotDetailID  uuid.UUID
 }
 
 func (f *fakeTenantRelationshipUseCase) StartPendingRelationship(ctx context.Context, input usecase.StartPendingRelationshipInput) (*domain.TenantRelationship, error) {
@@ -40,6 +44,26 @@ func (f *fakeTenantRelationshipUseCase) StartPendingRelationship(ctx context.Con
 		RequestedAt:        time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC),
 	}
 	return f.relationship, nil
+}
+
+func (f *fakeTenantRelationshipUseCase) ListRelationships(ctx context.Context, tenantID uuid.UUID) ([]*domain.RelationshipDetail, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return f.details, nil
+}
+
+func (f *fakeTenantRelationshipUseCase) GetRelationshipByID(ctx context.Context, tenantID, relationshipID uuid.UUID) (*domain.RelationshipDetail, error) {
+	f.gotDetailID = relationshipID
+	if f.detailErr != nil {
+		return nil, f.detailErr
+	}
+	for _, detail := range f.details {
+		if detail.ID == relationshipID {
+			return detail, nil
+		}
+	}
+	return nil, domain.ErrRelationshipNotFound
 }
 
 func (f *fakeTenantRelationshipUseCase) EmitInviteToken(ctx context.Context, input usecase.EmitInviteTokenInput) (*usecase.EmitInviteTokenResult, error) {
@@ -95,14 +119,14 @@ func (f *fakeTenantRelationshipUseCase) RevokeApprovedRelationship(ctx context.C
 	if f.err != nil {
 		return nil, f.err
 	}
-	f.relationship.Status = domain.RelationshipCanceled
+	f.relationship.Status = domain.RelationshipRevoked
 	return f.relationship, nil
 }
 
 func relationshipRouter(t *testing.T, tr usecase.TenantRelationshipUseCase) (*gin.Engine, *auth.Manager) {
 	t.Helper()
 	manager := testAuthManager(t)
-	rbac := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"tenant_relationship:write"}}}
+	rbac := &fakeRBACUseCase{universe: &domain.PermissionUniverse{Functions: []string{"tenant_relationship:write", "org:read"}}}
 	router := NewRouter(Dependencies{
 		TokenManager:              manager,
 		RBACUseCase:               rbac,
@@ -194,4 +218,65 @@ func TestTenantRelationshipInvalidTokenReturnsBadRequest(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, recorder.Code, recorder.Body.String())
 	body := decodeBody(t, recorder)
 	assert.Equal(t, "invite_not_active", body["code"])
+}
+
+func TestListTenantRelationships(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	tenantID, relationshipID := uuid.New(), uuid.New()
+	uc := &fakeTenantRelationshipUseCase{details: []*domain.RelationshipDetail{{
+		TenantRelationship: domain.TenantRelationship{
+			ID: relationshipID, TenantIDHolding: tenantID, TenantIDSubsidiary: uuid.New(),
+			RelationshipType: "SUBSIDIARY_OF", Status: domain.RelationshipApproved,
+			RequestedAt: now, CreatedAt: now, UpdatedAt: now,
+		},
+		HoldingName: "Holding", SubsidiaryName: "Subsidiary",
+	}}}
+	router, manager := relationshipRouter(t, uc)
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/tenant-relationships", nil, token, uuid.New().String())
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].([]any)
+	require.Len(t, data, 1)
+	item := data[0].(map[string]any)
+	assert.Equal(t, "Holding", item["holding_name"])
+	assert.Equal(t, "Subsidiary", item["subsidiary_name"])
+	assert.Equal(t, relationshipID.String(), item["id"])
+}
+
+func TestGetTenantRelationshipByID(t *testing.T) {
+	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
+	tenantID, relationshipID := uuid.New(), uuid.New()
+	tokenAt := now.Add(-time.Hour)
+	uc := &fakeTenantRelationshipUseCase{details: []*domain.RelationshipDetail{{
+		TenantRelationship: domain.TenantRelationship{
+			ID: relationshipID, TenantIDHolding: tenantID, TenantIDSubsidiary: uuid.New(),
+			RelationshipType: "SUBSIDIARY_OF", Status: domain.RelationshipApproved,
+			RequestedAt: now, CreatedAt: now, UpdatedAt: now,
+		},
+		HoldingName: "Holding", SubsidiaryName: "Subsidiary", TokenEmittedAt: &tokenAt,
+	}}}
+	router, manager := relationshipRouter(t, uc)
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/tenant-relationships/"+relationshipID.String(), nil, token, uuid.New().String())
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	data := decodeBody(t, recorder)["data"].(map[string]any)
+	assert.Equal(t, "Holding", data["holding_name"])
+	assert.Equal(t, "Subsidiary", data["subsidiary_name"])
+	assert.NotEmpty(t, data["token_emitted_at"])
+	assert.Equal(t, relationshipID, uc.gotDetailID)
+}
+
+func TestGetTenantRelationshipByIDNotFound(t *testing.T) {
+	uc := &fakeTenantRelationshipUseCase{detailErr: domain.ErrRelationshipNotFound}
+	tenantID := uuid.New()
+	router, manager := relationshipRouter(t, uc)
+	token := accessToken(t, manager, tenantID, uuid.New(), uuid.New())
+
+	recorder := requestWithTokenAndApp(router, http.MethodGet, "/api/v1/tenant-relationships/"+uuid.New().String(), nil, token, uuid.New().String())
+
+	require.Equal(t, http.StatusNotFound, recorder.Code)
 }
